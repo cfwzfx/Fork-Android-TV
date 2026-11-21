@@ -14,6 +14,8 @@ Android TV、手機、平板都能用，支援本地檔案與網址播放。
 
 爬蟲開發說明與 Java、Python、QuickJS 範例見 [CatVodSpider](https://github.com/FongMi/CatVodSpider)。
 
+本分支的自訂功能、構建依賴與驗證狀態見 [V4 遷移記錄](docs/V4_MIGRATION.md)。
+
 ## Star History
 
 <a href="https://www.star-history.com/?repos=FongMi%2FTV&amp;type=date">

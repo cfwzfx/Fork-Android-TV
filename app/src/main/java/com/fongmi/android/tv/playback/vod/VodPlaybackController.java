@@ -39,6 +39,9 @@ public class VodPlaybackController {
     private History lastHistory;
     private SkipSegment activeSkip;
     private boolean manualEndingTriggered;
+    private long requestVersion;
+    private boolean usingCache;
+    private boolean cacheLookupPending;
 
     public VodPlaybackController(VodPlaybackHost host, VodDataSource dataSource, VodPlaybackState state) {
         this.host = host;
@@ -51,6 +54,8 @@ public class VodPlaybackController {
 
     public void reset() {
         dataSource.cancelContent();
+        requestVersion++;
+        usingCache = cacheLookupPending = false;
         preloader.clear();
         state.reset();
         clearSkipState();
@@ -78,6 +83,16 @@ public class VodPlaybackController {
         String key = host.getVodKey();
         String id = host.getVodId();
         state.setDetailRequest(key, id);
+        com.fongmi.android.tv.offline.OfflinePlayback offline = host.getOfflinePlayback();
+        historyPolicy.setOffline(offline);
+        if (offline != null) {
+            offline.loadDetail(item -> {
+                host.dispatchOfflineDetail(() -> {
+                    if (!host.isHostFinishing() && offline == host.getOfflinePlayback()) detailLoaded(item);
+                });
+            });
+            return;
+        }
         state.setBuiltin(SiteApi.PUSH.equals(key) && Source.isBuiltin(id));
         dataSource.detailContent(key, id, state.isBuiltin());
     }
@@ -329,6 +344,10 @@ public class VodPlaybackController {
     }
 
     public void selectParse(Parse item) {
+        if (host.getOfflinePlayback() != null || usingCache || host.isCachedPlayback() || item.isDanmaku()) {
+            host.searchDanmaku(item);
+            return;
+        }
         VodConfig.get().setParse(item);
         refresh();
     }
@@ -370,10 +389,13 @@ public class VodPlaybackController {
     }
 
     public void playbackError(String msg) {
+        boolean cached = usingCache || host.isCachedPlayback();
         preloader.clear();
         if (isResolvedPlayback()) cancelResolvedPlayback();
         host.resetPlaybackForError(msg);
-        fallbackPolicy.playbackError();
+        if (cached && host.getOfflinePlayback() == null && state.hasEpisode()) {
+            requestPlayer(state.getFlag(), state.getEpisode(), C.TIME_UNSET, false);
+        } else if (host.getOfflinePlayback() == null) fallbackPolicy.playbackError();
     }
 
     private boolean isResolvedPlayback() {
@@ -736,13 +758,50 @@ public class VodPlaybackController {
     }
 
     private void requestPlayer(Flag flag, Episode episode, long startPositionMs) {
+        requestPlayer(flag, episode, startPositionMs, true);
+    }
+
+    private void requestPlayer(Flag flag, Episode episode, long startPositionMs, boolean preferCache) {
         clearSkipState();
+        long version = ++requestVersion;
+        usingCache = cacheLookupPending = false;
         historyPolicy.updateEpisode(state.getHistory(), flag, episode);
         VodPlayRequest request = VodPlayRequest.create(host.getVodKey(), flag, episode, state.isBuiltin(), state.getQualityPosition(), startPositionMs);
         state.setPendingRequest(request);
         publishPlaybackMetadata(episode);
-        dataSource.playerContent(request);
-        host.onPlaybackRequested();
+        long cachedStartPositionMs = startPositionMs == C.TIME_UNSET ? startPositionMs() : startPositionMs;
+        if (host.getOfflinePlayback() != null) {
+            state.setPlayingRequest(request);
+            state.setUseParse(false);
+            host.renderUseParse(false);
+            host.renderQualityVisible(false);
+            host.startOfflinePlayback(episode, cachedStartPositionMs, state.getPlaybackMetadata());
+            host.onPlaybackRequested();
+        } else {
+            host.onPlaybackRequested();
+            java.util.function.Consumer<Boolean> ready = cached -> {
+                if (host.isHostFinishing() || version != requestVersion) return;
+                cacheLookupPending = false;
+                usingCache = cached;
+                if (cached) {
+                    preloader.clear();
+                    state.setPendingRequest(null);
+                    state.setPlayingRequest(request);
+                    state.setQuality(Result.empty());
+                    state.setUseParse(false);
+                    host.renderUseParse(false);
+                    host.renderQuality(Result.empty(), false);
+                } else {
+                    state.setPendingRequest(request);
+                    dataSource.playerContent(request);
+                }
+            };
+            if (preferCache) {
+                cacheLookupPending = true;
+                host.tryCachedPlayback(state.getHistory().copy(), cachedStartPositionMs, state.getPlaybackMetadata(),
+                        () -> version == requestVersion && !host.isHostFinishing(), ready);
+            } else ready.accept(false);
+        }
     }
 
     private Episode findEpisode(VodPlayRequest request) {
@@ -771,6 +830,7 @@ public class VodPlaybackController {
 
     private Episode findHistoryEpisode(Flag flag, History history) {
         if (history == null) return null;
+        if (host.getOfflinePlayback() != null) return flag.getEpisodes().stream().filter(episode -> episode.getUrl().equals(history.getEpisodeUrl())).findFirst().orElse(null);
         boolean strict = host.getVodMark().isEmpty();
         if (strict && flag.getFlag().equals(history.getVodFlag()) && SourceUrl.isResolved(history.getEpisodeUrl())) return flag.getEpisodes().stream().filter(episode -> episode.getUrl().equals(history.getEpisodeUrl())).findFirst().orElse(null);
         return flag.find(history.getVodRemarks(), strict);
@@ -800,7 +860,7 @@ public class VodPlaybackController {
     private boolean cannotApply(PlaybackResult<VodPlayRequest> playback) {
         VodPlayRequest pending = state.getPendingRequest();
         VodPlayRequest request = playback.request();
-        if (host.isHostFinishing() || pending == null || request == null) return true;
+        if (cacheLookupPending || host.isHostFinishing() || pending == null || request == null) return true;
         return pending != request || findEpisode(request) == null || !request.accepts(playback.result());
     }
 }

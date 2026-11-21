@@ -16,7 +16,12 @@ import com.github.catvod.utils.Task;
 
 public class VodHistoryPolicy {
 
+    private com.fongmi.android.tv.offline.OfflinePlayback offline;
+
+    public void setOffline(com.fongmi.android.tv.offline.OfflinePlayback offline) { this.offline = offline; }
+
     public History findOrCreate(String key, String mark, Vod item, History history) {
+        if (offline != null) return offline.history();
         if (history == null) {
             history = History.find(key);
         } else if (!key.equals(history.getKey())) {
@@ -46,6 +51,7 @@ public class VodHistoryPolicy {
     }
 
     public void save(History history, boolean exit) {
+        if (offline != null) { offline.save(history, exit); return; }
         if (history == null || !history.canSave() || Setting.isIncognito()) return;
         History copy = copyForSave(history);
         Task.executeSerial(() -> {
@@ -86,6 +92,7 @@ public class VodHistoryPolicy {
     }
 
     public void saveCurrent(History history, boolean refresh) {
+        if (offline != null) { offline.save(history); return; }
         if (history == null || Setting.isIncognito()) return;
         History copy = copyForSave(history);
         Task.executeSerial(() -> {
@@ -100,6 +107,13 @@ public class VodHistoryPolicy {
 
     public void updateEpisode(History history, Flag flag, Episode episode, boolean matchId) {
         if (history == null || flag == null || episode == null) return;
+        if (offline != null) {
+            offline.selectEpisode(history, episode);
+            history.setVodFlag(flag.getFlag());
+            history.setVodRemarks(episode.getName());
+            history.setEpisodeUrl(episode.getUrl());
+            return;
+        }
         boolean match = matchId ? episode.getUrl().equals(history.getEpisodeUrl()) : matchesEpisode(history, flag, episode);
         if (!match) history.setPosition(C.TIME_UNSET);
         if (!match) history.setDuration(C.TIME_UNSET);

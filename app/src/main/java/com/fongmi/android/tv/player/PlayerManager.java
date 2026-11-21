@@ -136,6 +136,12 @@ public class PlayerManager implements ParseCallback {
     private float speedBeforePress = Float.NaN;
     private long danmakuTimeOffsetMs;
 
+    private MediaItem offlineItem;
+    private androidx.media3.exoplayer.source.MediaSource.Factory offlineFactory;
+    private java.util.function.Consumer<Danmaku> offlineDanmakuChanged;
+    private String sourceResult = "";
+    private ParseJob danmakuJob;
+
     private long pendingStartPositionMs;
     private Result browseResult;
     private boolean browsePreparing;
@@ -174,6 +180,7 @@ public class PlayerManager implements ParseCallback {
         trackSelectionRestorer.clear();
         liveSubtitleOverlay.bind(null);
         timeshift.clear();
+        stopDanmakuSearch();
         App.removeCallbacks(runnable);
         stopParse();
         clearSpeedPressState();
@@ -182,6 +189,70 @@ public class PlayerManager implements ParseCallback {
         subtitleTranslation.retainPublications(List.of());
         engine = null;
         player = null;
+    }
+
+    public boolean isOffline() { return offlineItem != null; }
+
+    public String getSourceResult() { return sourceResult; }
+
+    public void setSourceResult(Result result) { sourceResult = App.gson().toJson(result); }
+
+    public List<Sub> getSubtitles() { return spec == null || spec.getSubs() == null ? List.of() : List.copyOf(spec.getSubs()); }
+
+    public void startOffline(MediaItem item, androidx.media3.exoplayer.source.MediaSource.Factory factory,
+                             List<Danmaku> comments, java.util.function.Consumer<Danmaku> changed) {
+        startOffline(item, factory, comments, changed, C.TIME_UNSET);
+    }
+
+    public void startOffline(MediaItem item, androidx.media3.exoplayer.source.MediaSource.Factory factory,
+                             List<Danmaku> comments, java.util.function.Consumer<Danmaku> changed, long position) {
+        reset();
+        stopParse();
+        stopDanmakuSearch();
+        offlineItem = item;
+        offlineFactory = factory;
+        offlineDanmakuChanged = changed;
+        spec = PlaySpec.offline(item.mediaId, item, comments);
+        if (item.localConfiguration.tag instanceof String id) {
+            var preferences = App.get().getSharedPreferences("offline_playback", 0);
+            if (preferences.contains("danmakuSelected:" + id)) {
+                String selected = preferences.getString("danmakuSelected:" + id, "");
+                Danmaku current = spec.getSelectedDanmaku();
+                if (current != null) spec.toggleDanmaku(current);
+                spec.getDanmakus().stream().filter(value -> value.getUrl().equals(selected)).findFirst().ifPresent(spec::selectDanmaku);
+            }
+        }
+        setMediaItem(Constant.TIMEOUT_PLAY, position, true);
+    }
+
+    private void clearOffline() {
+        stopDanmakuSearch();
+        offlineItem = null;
+        offlineFactory = null;
+        offlineDanmakuChanged = null;
+    }
+
+    private void stopDanmakuSearch() {
+        if (danmakuJob != null) danmakuJob.stop();
+        danmakuJob = null;
+    }
+
+    public void searchDanmaku(Result result, com.fongmi.android.tv.bean.Parse item) {
+        if (result == null || spec == null) {
+            Notify.show(R.string.offline_danmaku_missing);
+            return;
+        }
+        stopDanmakuSearch();
+        Notify.show(R.string.offline_danmaku_searching);
+        danmakuJob = ParseJob.create(new ParseCallback() {
+            @Override public void onParseSuccess(Map<String, String> headers, String url, String from) {}
+            @Override public void onParseError() { Notify.show(R.string.offline_danmaku_error); }
+            @Override public void onParseDanmaku(List<Danmaku> items) {
+                if (spec == null) return;
+                for (Danmaku comment : items) spec.addDanmaku(comment);
+                setDanmaku(items.get(0));
+            }
+        }).startDanmaku(result, item);
     }
 
     public Player getPlayer() {
@@ -320,6 +391,11 @@ public class PlayerManager implements ParseCallback {
     }
 
     private void notifyDanmakuSourceChanged() {
+        if (isOffline() && offlineItem.localConfiguration.tag instanceof String id) {
+            Danmaku selected = spec == null ? null : spec.getSelectedDanmaku();
+            App.get().getSharedPreferences("offline_playback", 0).edit().putString("danmakuSelected:" + id, selected == null ? "" : selected.getUrl()).apply();
+        }
+        if (offlineDanmakuChanged != null) offlineDanmakuChanged.accept(spec == null ? null : spec.getSelectedDanmaku());
         callback.onDanmakuSourceChanged(getSelectedDanmakuUri());
     }
 
@@ -357,6 +433,7 @@ public class PlayerManager implements ParseCallback {
     }
 
     public boolean canPreloadNext() {
+        if (isOffline()) return false;
         return PreloadSetting.shouldPreloadNextEpisode() && engine != null && engine.getType() == PlayerEngine.Type.EXO && !player.isCurrentMediaItemLive() && !player.getDiscMenuState().navigationPlaybackOngoing && (spec == null || !IsoDiscPreparation.isIso(MediaItemFactory.from(spec)));
     }
 
@@ -579,6 +656,19 @@ public class PlayerManager implements ParseCallback {
         if (sub == null || sub.isEmpty() || spec == null || engine == null) return;
         invalidateSubtitleTranslationSelection();
         engine.cancelPendingSubtitleSelection();
+        if (isOffline() && offlineItem.localConfiguration.tag instanceof String id) {
+            MediaItem current = offlineItem;
+            com.fongmi.android.tv.offline.OfflineSubtitles.select(App.get(), id, sub, local -> {
+                if (offlineItem != current || engine == null || spec == null) return;
+                spec.setSub(local);
+                offlineItem = com.fongmi.android.tv.offline.OfflineSubtitles.attach(App.get(), id, current);
+                startCurrent();
+            }, error -> {
+                if (offlineItem == current) Notify.show(R.string.offline_subtitle_error);
+            });
+            return;
+        }
+        com.fongmi.android.tv.offline.OfflineSubtitles.saveForMedia(App.get(), spec.getKey(), spec.getUrl(), sub);
         PlaySpec current = spec;
         long attempt = playbackAttempt;
         long revision = subtitleSelectionRevision;
@@ -1543,7 +1633,11 @@ public class PlayerManager implements ParseCallback {
         clearPreload();
         player.clearMediaItems();
         applySpeed(SpeedSetting.NORMAL);
-        setDanmakuConfig(DanmakuSetting.getConfig());
+        applyEpisodeDanmakuConfig();
+    }
+
+    private void applyEpisodeDanmakuConfig() {
+        setDanmakuConfig(DanmakuSetting.getConfig().buildUpon().setTimeOffsetMs(DanmakuSetting.getEpisodeOffset(getKey())).build());
     }
 
     public void prepareForReplacement() {
@@ -1610,6 +1704,8 @@ public class PlayerManager implements ParseCallback {
 
     public void clear() {
         cancelSubtitleTranslation();
+        clearOffline();
+        sourceResult = "";
         spec = null;
         updateSubtitleOutputVisibility();
     }
@@ -1703,7 +1799,7 @@ public class PlayerManager implements ParseCallback {
     }
 
     private void ensureEngine(PlaySpec spec) {
-        if (mpvDrmExoFallback) {
+        if (isOffline() || mpvDrmExoFallback) {
             if (engine.getType() != PlayerEngine.Type.EXO || engine.needsRebuild()) replaceEngine(PlayerEngineFactory.create(PlayerEngine.Type.EXO, listener));
             return;
         }
@@ -1759,6 +1855,7 @@ public class PlayerManager implements ParseCallback {
 
     public void start(PlaySpec spec, long timeout, long startPositionMs) {
         stopParse();
+        clearOffline();
         this.spec = spec;
         setMediaItem(timeout, startPositionMs, true);
     }
@@ -1773,6 +1870,8 @@ public class PlayerManager implements ParseCallback {
 
     public void parse(PlaySpec spec, Result result, boolean useParse, long startPositionMs) {
         cancelTextSubtitleTranslation();
+        clearOffline();
+        setSourceResult(result);
         stopParse();
         pendingStartPositionMs = startPositionMs;
         this.spec = spec;
@@ -1818,7 +1917,7 @@ public class PlayerManager implements ParseCallback {
         Float initialSpeed = spec.getInitialSpeed();
         if (newMedia && initialSpeed != null) applySpeed(initialSpeed);
         else if (newContent) applySpeed(SpeedSetting.NORMAL);
-        if (newContent) setDanmakuConfig(DanmakuSetting.getConfig());
+        if (newContent) applyEpisodeDanmakuConfig();
         beginPlaybackAttempt(newMedia);
         if (newMedia) engine.prepareForNewMedia();
         pendingPreload = null;
@@ -1828,7 +1927,10 @@ public class PlayerManager implements ParseCallback {
     }
 
     private void loadMediaItem(long startPositionMs, boolean newMedia, boolean prepare, boolean playWhenReady) {
-        if (!prepare) {
+        if (isOffline()) {
+            ((com.fongmi.android.tv.player.exo.ExoPlayerEngine) engine).startOffline(spec, offlineItem, offlineFactory, startPositionMs);
+            player.setPlayWhenReady(newMedia || playWhenReady);
+        } else if (!prepare) {
             browseItemReady = engine.setMediaItem(spec, startPositionMs);
             player.setPlayWhenReady(playWhenReady);
         } else if (browsePreparing || !newMedia) {
@@ -1893,7 +1995,7 @@ public class PlayerManager implements ParseCallback {
     @Nullable
     public Uri getSelectedDanmakuUri() {
         Danmaku item = spec != null ? spec.getSelectedDanmaku() : null;
-        Uri uri = item == null ? null : item.getUri();
+        Uri uri = item == null ? null : com.fongmi.android.tv.offline.OfflineDanmakuCache.playbackUri(item.getUrl());
         return timeshift.isReplaying() && LiveDanmaku.isLive(uri) ? null : uri;
     }
 
@@ -1901,6 +2003,15 @@ public class PlayerManager implements ParseCallback {
         if (spec == null) return;
         spec.selectDanmaku(item);
         notifyDanmakuSourceChanged();
+        if (item != null && !item.isEmpty() && com.fongmi.android.tv.offline.OfflineDanmakuCache.isLocal(item.getUrl())) {
+            PlaySpec current = spec;
+            com.github.catvod.utils.Task.execute(() -> {
+                try {
+                    com.fongmi.android.tv.offline.OfflineDanmakuCache.saveLocal(item.getUrl());
+                    App.post(() -> { if (spec == current) notifyDanmakuSourceChanged(); });
+                } catch (java.io.IOException error) { App.post(() -> { if (spec == current) Notify.show(R.string.offline_danmaku_error); }); }
+            });
+        }
     }
 
     public void clearDanmaku() {

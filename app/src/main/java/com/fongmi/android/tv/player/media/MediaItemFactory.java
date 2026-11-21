@@ -21,6 +21,7 @@ import com.fongmi.android.tv.player.track.LangUtil;
 import com.fongmi.android.tv.setting.Setting;
 import com.fongmi.android.tv.utils.ImgUtil;
 import com.fongmi.android.tv.utils.SubtitleFile;
+import com.github.catvod.utils.UriUtil;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -104,7 +105,7 @@ public final class MediaItemFactory {
     public static MediaItem.SubtitleConfiguration buildSubConfig(Sub sub, int flag) {
         Uri uri = sub.getUri();
         String mimeType = sub.getFormat();
-        String id = "external:" + UUID.nameUUIDFromBytes(uri.toString().getBytes(StandardCharsets.UTF_8));
+        String id = "external:" + UUID.nameUUIDFromBytes(UriUtil.uri(sub.getOrigin()).toString().getBytes(StandardCharsets.UTF_8));
         if (TextUtils.isEmpty(mimeType)) mimeType = SubtitleFile.getMimeType(uri.getPath());
         return new MediaItem.SubtitleConfiguration.Builder(uri).setId(id).setLabel(sub.getName()).setMimeType(mimeType).setSelectionFlags(flag).setLanguage(sub.getLang()).build();
     }

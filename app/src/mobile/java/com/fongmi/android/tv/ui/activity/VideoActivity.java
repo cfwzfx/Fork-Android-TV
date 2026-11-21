@@ -258,6 +258,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
 
     @Override
     public String getHistoryKey() {
+        if (mOffline != null && mOffline.originalKey() != null) return mOffline.originalKey();
         return getKey().concat(AppDatabase.SYMBOL).concat(getId()).concat(AppDatabase.SYMBOL) + VodConfig.getCid();
     }
 
@@ -269,8 +270,33 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
         return history;
     }
 
+    private com.fongmi.android.tv.offline.OfflinePlayback mOffline;
+
+    @Override
+    public com.fongmi.android.tv.offline.OfflinePlayback getOfflinePlayback() { return mOffline; }
+
+    @Override
+    public void dispatchOfflineDetail(Runnable ready) { runWhenServiceReady(ready); }
+
+    @Override
+    public void startOfflinePlayback(Episode episode, long position, MediaMetadata metadata) {
+        startOfflinePlayer(mOffline, episode, position, metadata);
+    }
+
+    @Override
+    public void searchDanmaku(Parse item) {
+        Result source = mOffline == null ? Result.objectFrom(player().getSourceResult()) : mOffline.source();
+        player().searchDanmaku(source, item);
+    }
+
+    private void updateOfflinePlayback() {
+        if (mOffline != null) mOffline.close();
+        mOffline = com.fongmi.android.tv.offline.OfflinePlayback.isOffline(getIntent())
+                ? new com.fongmi.android.tv.offline.OfflinePlayback(this) : null;
+    }
+
     private Site getSite() {
-        return VodConfig.get().getSite(getKey());
+        return mOffline == null ? VodConfig.get().getSite(getKey()) : mOffline.site();
     }
 
     private int getScale() {
@@ -336,6 +362,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
         mVod.reset();
         setIntent(intent);
         renderFallbackName(getName());
+        updateOfflinePlayback();
         updateNavigationKey();
         checkControl();
         setOrient();
@@ -371,6 +398,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
     @Override
     @SuppressLint("ClickableViewAccessibility")
     protected void initEvent() {
+        mBinding.control.action.offlineList.setOnClickListener(v -> com.fongmi.android.tv.offline.OfflineIntegration.showPanel(this));
         mBinding.name.setOnClickListener(view -> onName());
         mBinding.more.setOnClickListener(view -> onMore());
         mBinding.actor.setOnClickListener(view -> onActor());
@@ -475,6 +503,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
 
     private void setViewModel() {
         mViewModel = new ViewModelProvider(this).get(VideoViewModel.class);
+        updateOfflinePlayback();
         mVod = mViewModel.createPlaybackController(this);
         observeWhenServiceReady(mViewModel.getDetail(), this::onDetailObserved);
         observeWhenServiceReady(mViewModel.getSearch(), this::onSearchObserved);
@@ -610,6 +639,8 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
     @Override
     public void prepareSource(Vod item) {
         ExternalPlayback.clearOptions(getIntent());
+        if (mOffline != null) { mOffline.save(mHistory); mOffline.close(); mOffline = null; }
+        getIntent().removeExtra("offline_id");
         getIntent().putExtra("key", item.getSiteKey());
         getIntent().putExtra("id", item.getId());
         getIntent().putExtra("playId", item.getPlayId());
@@ -810,7 +841,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
     @Override
     public void renderUseParse(boolean useParse) {
         setUseParse(useParse);
-        mBinding.control.action.parse.setVisibility(isUseParse() ? View.VISIBLE : View.GONE);
+        mBinding.control.action.parse.setVisibility(isUseParse() || !VodConfig.get().getParses().isEmpty() ? View.VISIBLE : View.GONE);
     }
 
     @Override
@@ -965,7 +996,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
         mBinding.control.prev.setVisibility(items.size() < 2 ? View.GONE : View.VISIBLE);
         mBinding.reverse.setVisibility(items.size() < 2 ? View.GONE : View.VISIBLE);
         mBinding.episode.setVisibility(items.isEmpty() ? View.GONE : View.VISIBLE);
-        mBinding.more.setVisibility(items.size() < 10 ? View.GONE : View.VISIBLE);
+        mBinding.more.setVisibility(items.isEmpty() ? View.GONE : View.VISIBLE);
         mEpisodeAdapter.addAll(items);
     }
 
@@ -981,7 +1012,11 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
     }
 
     private void onMore() {
-        EpisodeGridDialog.create().reverse(mHistory.isRevSort()).episodes(mEpisodeAdapter.getItems()).show(this);
+        if (mHistory == null || mEpisodeAdapter.isEmpty()) return;
+        History snapshot = mHistory.copy();
+        if (!mFlagAdapter.isEmpty()) snapshot.setVodFlag(mFlagAdapter.get(mFlagAdapter.getPosition()).getFlag());
+        EpisodeGridDialog.create().reverse(mHistory.isRevSort()).episodes(mEpisodeAdapter.getItems())
+                .cacheHistory(mOffline == null ? snapshot : null).show(this);
     }
 
     private void onActor() {
@@ -1060,7 +1095,14 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
     }
 
     private void onSetting() {
-        ControlDialog.create().parent(mBinding).parse(isUseParse()).player(player()).show(this);
+        ControlDialog.create().parse(isUseParse()).show(this);
+    }
+
+    @Override
+    public void onControlReady(ControlDialog dialog) {
+        runWhenServiceReady(() -> {
+            if (dialog.isAdded() && dialog.getView() != null) dialog.bindControls(mBinding, player());
+        });
     }
 
     private void onLock() {
@@ -1203,11 +1245,28 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
         return opening <= 0 ? getString(R.string.play_op) : Util.timeMs(opening);
     }
 
+    private void cacheEpisode(Episode episode) {
+        if (mHistory == null) { Notify.show(R.string.offline_not_ready); return; }
+        History snapshot = mHistory.copy();
+        if (!mFlagAdapter.isEmpty()) snapshot.setVodFlag(mFlagAdapter.get(mFlagAdapter.getPosition()).getFlag());
+        snapshot.setVodRemarks(episode.getName());
+        snapshot.setEpisodeUrl(episode.getUrl());
+        if (!episode.getUrl().equals(mHistory.getEpisodeUrl()) || !snapshot.getVodFlag().equals(mHistory.getVodFlag())) {
+            snapshot.setPosition(0);
+            snapshot.setDuration(androidx.media3.common.C.TIME_UNSET);
+        }
+        com.fongmi.android.tv.offline.OfflineIntegration.cacheEpisode(this, snapshot);
+    }
+
     private void onEpisodes() {
-        EpisodeListDialog.create().episodes(mEpisodeAdapter.getItems()).show(this);
+        History snapshot = mHistory == null ? null : mHistory.copy();
+        if (snapshot != null && !mFlagAdapter.isEmpty()) snapshot.setVodFlag(mFlagAdapter.get(mFlagAdapter.getPosition()).getFlag());
+        EpisodeListDialog.create().episodes(mEpisodeAdapter.getItems()).cacheHistory(snapshot)
+                .cache(mOffline == null ? this::cacheEpisode : null).show(this);
     }
 
     private void onPlayer() {
+        if (mOffline != null || isCachedPlayback()) return;
         PlayerEngineDialog.show(this);
         hideControl();
     }
@@ -1315,7 +1374,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
         mBinding.control.keep.setVisibility(mHistory == null || isFullscreen() ? View.GONE : View.VISIBLE);
         mBinding.control.action.getRoot().setVisibility(isFullscreen() ? View.VISIBLE : View.GONE);
         mBinding.control.right.lock.setVisibility(isFullscreen() ? View.VISIBLE : View.GONE);
-        mBinding.control.action.parse.setVisibility(isUseParse() ? View.VISIBLE : View.GONE);
+        mBinding.control.action.parse.setVisibility(isUseParse() || !VodConfig.get().getParses().isEmpty() ? View.VISIBLE : View.GONE);
         mBinding.control.info.setVisibility(player().isEmpty() ? View.GONE : View.VISIBLE);
         mBinding.control.cast.setVisibility(player().isEmpty() ? View.GONE : View.VISIBLE);
         mBinding.control.center.setVisibility(isLock() ? View.GONE : View.VISIBLE);
@@ -1531,7 +1590,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
 
     @Override
     protected void onError(String msg) {
-        mVod.playbackError(msg);
+        mVod.playbackError(mOffline == null ? msg : getString(R.string.offline_play_error));
     }
 
     @Override
@@ -1987,6 +2046,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
     protected void onDestroy() {
         mClock.release();
         saveHistory(true);
+        if (mOffline != null) mOffline.close();
         Timer.get().reset();
         if (isBindingOwner()) DanmakuApi.cancelAutomaticSearch();
         RefreshEvent.keep();

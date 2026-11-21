@@ -11,6 +11,7 @@ import androidx.media3.common.text.SubtitleFontFile;
 import androidx.media3.common.util.AndroidFontConfig;
 import androidx.media3.exoplayer.libass.LibassFontFile;
 
+import com.fongmi.android.tv.player.mpv.MpvConfigFile;
 import com.fongmi.android.tv.utils.FileUtil;
 import com.github.catvod.utils.Crypto;
 import com.github.catvod.utils.Path;
@@ -48,9 +49,16 @@ public final class ExternalFont {
     private static final LruCache<String, Typeface> TYPEFACE_CACHE = new LruCache<>(TYPEFACE_CACHE_SIZE);
 
     @Nullable
-    public static File prepareAndroidFontConfig() {
+    public static synchronized File prepareAndroidFontConfig() {
+        List<File> directories = getDirectories(MpvConfigFile.getSubtitleFontsDirectory());
+        File shared = writeAndroidFontConfig(Path.mpv("fonts.conf"), directories);
+        return shared != null ? shared : writeAndroidFontConfig(Path.files("player-fonts.conf"), directories);
+    }
+
+    @Nullable
+    private static File writeAndroidFontConfig(File config, List<File> directories) {
         try {
-            return AndroidFontConfig.writeForNative(Path.mpv("fonts.conf"), Path.mpvCache(), getDirectories(null));
+            return AndroidFontConfig.writeForNative(config, Path.mpvCache(), directories);
         } catch (IOException | SecurityException e) {
             return null;
         }

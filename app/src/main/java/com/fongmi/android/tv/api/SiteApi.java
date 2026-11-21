@@ -252,7 +252,10 @@ public class SiteApi {
         if (site.getType() == 3 || site.getType() == 4) {
             String playerContent;
             if (site.getType() == 3) {
-                playerContent = site.recent().spider().playerContent(flag, id, VodConfig.get().getFlags());
+                Spider spider = site.recent().spider();
+                synchronized (spider) {
+                    playerContent = spider.playerContent(flag, id, VodConfig.get().getFlags());
+                }
             } else {
                 ArrayMap<String, String> params = new ArrayMap<>();
                 params.put("play", id);

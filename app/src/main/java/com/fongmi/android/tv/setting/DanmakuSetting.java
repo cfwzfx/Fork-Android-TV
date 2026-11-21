@@ -207,15 +207,18 @@ public class DanmakuSetting {
     }
 
     public static int getMaxScrollLines() {
-        return Math.clamp(Prefers.getInt("danmaku_max_scroll_lines", 0), MIN_MAX_SCROLL_LINES, MAX_MAX_SCROLL_LINES);
+        int legacyLines = com.fongmi.android.tv.player.danmaku.CustomConfigManager.get().getDanmuMaxLines();
+        return Math.clamp(Prefers.getInt("danmaku_max_scroll_lines", legacyLines), MIN_MAX_SCROLL_LINES, MAX_MAX_SCROLL_LINES);
     }
 
     public static void putMaxScrollLines(int value) {
-        Prefers.put("danmaku_max_scroll_lines", Math.clamp(value, MIN_MAX_SCROLL_LINES, MAX_MAX_SCROLL_LINES));
+        int lines = Math.clamp(value, MIN_MAX_SCROLL_LINES, MAX_MAX_SCROLL_LINES);
+        Prefers.put("danmaku_max_scroll_lines", lines);
+        com.fongmi.android.tv.player.danmaku.CustomConfigManager.get().setDanmuMaxLines(lines);
     }
 
     public static int getMaxTopLines() {
-        return Math.clamp(Prefers.getInt("danmaku_max_top_lines", 0), MIN_MAX_FIXED_LINES, MAX_MAX_FIXED_LINES);
+        return Math.clamp(Prefers.getInt("danmaku_max_top_lines", 2), MIN_MAX_FIXED_LINES, MAX_MAX_FIXED_LINES);
     }
 
     public static void putMaxTopLines(int value) {
@@ -223,7 +226,7 @@ public class DanmakuSetting {
     }
 
     public static int getMaxBottomLines() {
-        return Math.clamp(Prefers.getInt("danmaku_max_bottom_lines", 0), MIN_MAX_FIXED_LINES, MAX_MAX_FIXED_LINES);
+        return Math.clamp(Prefers.getInt("danmaku_max_bottom_lines", 2), MIN_MAX_FIXED_LINES, MAX_MAX_FIXED_LINES);
     }
 
     public static void putMaxBottomLines(int value) {
@@ -349,6 +352,15 @@ public class DanmakuSetting {
         putShowPositioned(config.showPositioned);
         putShowSubtitle(config.showSubtitle);
         putShowSpecial(config.showSpecial);
+    }
+
+    public static long getEpisodeOffset(String key) {
+        var settings = com.fongmi.android.tv.player.danmaku.CustomConfigManager.get();
+        return key == null ? 0 : -settings.getHistoryOffset(key) * 1000L;
+    }
+
+    public static void putEpisodeOffset(String key, long offsetMs) {
+        if (key != null) com.fongmi.android.tv.player.danmaku.CustomConfigManager.get().addOrUpdateHistory(key, -offsetMs / 1000L);
     }
 
     public static DanmakuConfig getConfig() {

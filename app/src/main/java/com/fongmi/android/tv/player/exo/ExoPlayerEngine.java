@@ -275,6 +275,7 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
     @Override
     public boolean setMediaItem(PlaySpec spec, long startPositionMs) {
         cancelPendingSubtitleSelection();
+        offline = false;
         clearPreloadQueue();
         MediaItem item = MediaItemFactory.from(spec);
         MediaSource source = navigation.prepareMediaSource(App.get(),
@@ -358,6 +359,19 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
     @Override
     public boolean isEndingManaged() {
         return endingSource != null && endingSource.isEndTrimActive();
+    }
+
+    private boolean offline;
+
+    public void startOffline(PlaySpec spec, MediaItem item, androidx.media3.exoplayer.source.MediaSource.Factory factory, long position) {
+        offline = true;
+        cancelPendingSubtitleSelection();
+        clearPreload();
+        preload.stop();
+        effect.clearAudioEffect();
+        endingSource = new EndTrimMediaSource(factory.createMediaSource(item), spec.getEnding());
+        player.setMediaSource(endingSource, position);
+        player.prepare();
     }
 
     @Override
@@ -516,6 +530,7 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
 
     @Override
     public ErrorAction handleError(PlaybackException e) {
+        if (offline) return ErrorAction.FATAL;
         return switch (e.errorCode) {
             case PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW -> seekToDefaultPosition();
             case PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> ErrorAction.REFRESH;

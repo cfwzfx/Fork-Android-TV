@@ -96,6 +96,9 @@ public class App extends Application implements Application.ActivityLifecycleCal
     @Override
     public void onCreate() {
         super.onCreate();
+        var danmakuConfig = com.fongmi.android.tv.player.danmaku.CustomConfigManager.get();
+        danmakuConfig.setContext(this);
+        danmakuConfig.init();
         initRuntime();
         Notify.createChannel();
         registerActivityLifecycleCallbacks(this);

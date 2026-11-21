@@ -51,6 +51,7 @@ public class ParseJob implements ParseCallback {
     private Parse parse;
     private Map<String, String> parseHeaders;
     private String parseClick;
+    private boolean danmakuOnly;
 
     private ParseJob(ParseCallback callback) {
         this.executor = Executors.newSingleThreadExecutor();
@@ -67,6 +68,24 @@ public class ParseJob implements ParseCallback {
         setParse(result, useParse);
         execute(result);
         return this;
+    }
+
+    public ParseJob startDanmaku(Result result, Parse item) {
+        danmakuOnly = true;
+        parse = item;
+        parseHeaders = resolveHeaders(item, result);
+        String click = VodConfig.get().getSite(result.getKey()).getClick();
+        parseClick = TextUtils.isEmpty(click) ? result.getClick() : click;
+        execute(result);
+        return this;
+    }
+
+    private boolean completeDanmaku(Result result) {
+        if (!danmakuOnly) return false;
+        var comments = result.getDanmaku(true);
+        if (comments.isEmpty()) onParseError();
+        else complete(callback -> callback.onParseDanmaku(comments));
+        return true;
     }
 
     private void setParse(Result result, boolean useParse) {
@@ -94,6 +113,7 @@ public class ParseJob implements ParseCallback {
 
     private void parseResult(Result result) {
         try {
+            if (danmakuOnly && (parse.getType() == 2 || parse.getType() == 3)) VodConfig.get().loadParseExtensions();
             doInBackground(result.getKey(), result.getUrl().v(), result.getFlag());
         } catch (Throwable e) {
             onParseError();
@@ -128,10 +148,21 @@ public class ParseJob implements ParseCallback {
 
     private void readJsonResult(Response response, Map<String, String> headers, Parse item, boolean fatal) throws IOException {
         JsonObject object = Json.parse(response.body().string()).getAsJsonObject();
+        if (danmakuOnly) {
+            completeDanmaku(readDanmakuResult(object));
+            return;
+        }
         String url = Json.safeString(object, "url");
         JsonObject data = object.getAsJsonObject("data");
         if (url.isEmpty()) url = Json.safeString(data, "url");
         checkResult(getHeader(object, headers), url, item.getName(), fatal);
+    }
+
+    static Result readDanmakuResult(JsonObject object) {
+        Result result = Result.fromJson(object.toString());
+        var data = object.get("data");
+        if (!result.getDanmaku(true).isEmpty() || data == null || !data.isJsonObject()) return result;
+        return Result.fromJson(data.toString());
     }
 
     private void jsonExtend(String webUrl) throws Throwable {
@@ -183,6 +214,7 @@ public class ParseJob implements ParseCallback {
     }
 
     private void checkResult(Result result) {
+        if (completeDanmaku(result)) return;
         result.setHeader(new HashMap<>(parseHeaders));
         if (result.getUrl().isEmpty()) onParseError();
         else if (result.needParse()) startWeb(result.getHeader(), UrlUtil.convert(result.getUrl().v()));
@@ -223,7 +255,8 @@ public class ParseJob implements ParseCallback {
 
     @Override
     public void onParseSuccess(Map<String, String> headers, String url, String from) {
-        complete(callback -> callback.onParseSuccess(headers, url, from));
+        if (danmakuOnly) onParseError();
+        else complete(callback -> callback.onParseSuccess(headers, url, from));
     }
 
     @Override

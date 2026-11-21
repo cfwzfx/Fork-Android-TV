@@ -103,6 +103,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     private final LiveDanmaku liveDanmaku = new LiveDanmaku(danmakuController::post, this::onDanmakuState);
     private final List<ServiceReadyObserver<?>> serviceReadyObservers = new ArrayList<>();
     private final MutableLiveData<PlayerManager> playbackPlayerState = new MutableLiveData<>(null);
+    private final List<Runnable> serviceReadyActions = new ArrayList<>();
     private final List<Runnable> foreverObserverRemovers = new ArrayList<>();
     private final SparseBooleanArray discMenuHeldKeys = new SparseBooleanArray();
     private boolean playbackEndHandled;
@@ -482,6 +483,11 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         observeForever(liveData, serviceObserver);
     }
 
+    protected void runWhenServiceReady(Runnable work) {
+        if (canDispatch()) work.run();
+        else serviceReadyActions.add(work);
+    }
+
     public void toggleDebugView() {
         getPlayerView().toggleDebugView();
         PlayerSetting.putDebug(getPlayerView().isDebugViewVisible());
@@ -790,7 +796,9 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
 
     private void startPlayerInternal(String key, Result result, boolean useParse, long timeout, long startPositionMs, MediaMetadata metadata) {
         discMenuHeldKeys.clear();
+        if (cachedVod != null) cachedVod.cancel();
         updateNavigationKey(key);
+        player().setSourceResult(result);
         boolean parse = result.needParse() || useParse;
         PlaySpec spec = parse ? PlaySpec.fromParse(result, key, metadata) : PlaySpec.from(result, key, metadata);
         spec.setEnding(endingDurationMs()).setInitialSpeed(initialPlaybackSpeed());
@@ -805,6 +813,28 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     @Nullable
     protected Float initialPlaybackSpeed() {
         return null;
+    }
+
+    private com.fongmi.android.tv.offline.CachedVodPlayback cachedVod;
+
+    public boolean isCachedPlayback() { return service() != null && isOwner() && player().isOffline(); }
+
+    public void tryCachedPlayback(com.fongmi.android.tv.bean.History history, long position, MediaMetadata metadata,
+                                  java.util.function.BooleanSupplier valid, java.util.function.Consumer<Boolean> ready) {
+        runWhenServiceReady(() -> {
+            if (!valid.getAsBoolean() || isDestroyed()) return;
+            if (cachedVod == null) cachedVod = new com.fongmi.android.tv.offline.CachedVodPlayback(this);
+            attachPlayerView();
+            updateNavigationKey();
+            cachedVod.start(history, player(), position, metadata, getPlaybackKey(), valid, ready);
+        });
+    }
+
+    protected void startOfflinePlayer(com.fongmi.android.tv.offline.OfflinePlayback offline,
+                                      com.fongmi.android.tv.bean.Episode episode, long position, MediaMetadata metadata) {
+        attachPlayerView();
+        updateNavigationKey();
+        offline.play(episode, player(), () -> onError(getString(R.string.offline_missing)), position, metadata, getPlaybackKey());
     }
 
     private void bindPlaybackService() {
@@ -1033,7 +1063,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
 
     private void configurePlayerView() {
         PlayerView playerView = getPlayerView();
-        danmakuController.setOkHttpClient(OkHttp.player());
+        danmakuController.setOkHttpClient(com.fongmi.android.tv.offline.OfflineDanmakuCache.client(OkHttp.player()));
         danmakuController.setEnabled(DanmakuSetting.isShow());
         liveDanmaku.setEnabled(DanmakuSetting.isShow());
         danmakuController.setConfig(DanmakuSetting.getConfig());
@@ -1137,11 +1167,15 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         foreverObserverRemovers.forEach(Runnable::run);
         foreverObserverRemovers.clear();
         serviceReadyObservers.clear();
+        serviceReadyActions.clear();
     }
 
     private void dispatchPendingObservers() {
         if (!canDispatch()) return;
         serviceReadyObservers.forEach(ServiceReadyObserver::dispatch);
+        List<Runnable> actions = new ArrayList<>(serviceReadyActions);
+        serviceReadyActions.clear();
+        actions.forEach(Runnable::run);
     }
 
     private final PlaybackService.PlayerCallback mPlayerCallback = new PlaybackService.PlayerCallback() {
@@ -1349,6 +1383,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         getPlayerView().setDiscMenuController(null);
         pendingResume = null;
         releaseWebView();
+        if (cachedVod != null) cachedVod.close();
         clearObservers();
         detachPlayerView();
         liveDanmaku.close();

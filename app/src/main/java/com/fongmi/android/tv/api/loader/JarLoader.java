@@ -85,7 +85,7 @@ public class JarLoader extends SpiderLoader {
     static void initDex(DexClassLoader loader) throws Exception {
         try {
             Class<?> clz = loader.loadClass("com.github.catvod.spider.Init");
-            clz.getMethod("init", Context.class).invoke(null, App.get());
+            SpiderInitializer.initialize(clz, Context.class, App.get());
         } catch (ClassNotFoundException ignored) {
         } catch (InvocationTargetException e) {
             if (e.getCause() instanceof Exception error) throw error;

@@ -72,6 +72,11 @@ public class PlaySpec {
         return spec;
     }
 
+    public static PlaySpec offline(String key, androidx.media3.common.MediaItem item, List<Danmaku> comments) {
+        return new PlaySpec(key, item.localConfiguration.uri.toString(), new HashMap<>(), item.localConfiguration.mimeType,
+                null, null, comments, item.mediaMetadata);
+    }
+
     public static PlaySpec fromParse(Result result, String key, MediaMetadata metadata) {
         PlaySpec spec = new PlaySpec(key, null, null, result.getFormat(), result.getDrm(), result.getSubs(), result.getDanmaku(), metadata);
         spec.auth = result.getAuth();

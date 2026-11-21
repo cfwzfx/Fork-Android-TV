@@ -79,7 +79,10 @@ final class DanmakuSettingPanel {
 
     private void bindTiming() {
         var timing = binding.timing;
-        setupMs(timing.timeOffsetSlider, timing.timeOffsetValue, timeOffsetMs, value -> timeOffsetMs = value);
+        setupMs(timing.timeOffsetSlider, timing.timeOffsetValue, timeOffsetMs, value -> {
+            timeOffsetMs = value;
+            DanmakuSetting.putEpisodeOffset(player.getKey(), value);
+        });
         setupMs(timing.durationSlider, timing.durationValue, DanmakuSetting.getDurationMs(), DanmakuSetting::putDurationMs);
         setupMs(timing.fixedDurationSlider, timing.fixedDurationValue, DanmakuSetting.getFixedDurationMs(), DanmakuSetting::putFixedDurationMs);
     }
@@ -135,6 +138,7 @@ final class DanmakuSettingPanel {
     private void resetTiming() {
         DanmakuSetting.resetTiming();
         timeOffsetMs = 0;
+        DanmakuSetting.putEpisodeOffset(player.getKey(), 0);
         bindTiming();
         applyConfig();
     }
@@ -167,6 +171,7 @@ final class DanmakuSettingPanel {
         DanmakuSetting.resetAppearance();
         DanmakuSetting.resetTiming();
         timeOffsetMs = 0;
+        DanmakuSetting.putEpisodeOffset(player.getKey(), 0);
         DanmakuSetting.resetDensity();
         DanmakuSetting.resetDisplay();
         bindAppearance();

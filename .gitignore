@@ -13,7 +13,9 @@ node_modules/
 !runtime/gradle.properties
 lib-*.aar
 /Release/
-/docs/
+/docs/*
+!/docs/PERMISSION_CHANGES.md
+!/docs/V4_MIGRATION.md
 
 AGENTS.md
 AGENTS.*.md
@@ -31,6 +33,8 @@ SKILL.*.md
 
 **/src/test*/
 **/src/androidTest*/
+!/app/src/test/
+!/app/src/androidTest/
 tests/
 __tests__/
 *.test.*
