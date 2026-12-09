@@ -312,6 +312,7 @@
     <string name="module_environment_ready">Environment ready</string>
     <string name="module_checking">Checking…</string>
     <string name="module_current">Installed</string>
+    <string name="module_built_in">Built in</string>
     <string name="module_available">Update available</string>
     <string name="module_not_installed">Not installed</string>
     <string name="error_module_missing">%1$s is not installed. Download it in Module management.</string>

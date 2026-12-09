@@ -56,7 +56,7 @@ public enum RuntimeModule {
         @Override
         protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
             RuntimeModule module = moduleForClass(name);
-            return module == null ? super.loadClass(name, resolve) : module.entry(RuntimePlugin.class).getClass().getClassLoader().loadClass(name);
+            return module == null || !module.isExternal() ? super.loadClass(name, resolve) : module.entry(RuntimePlugin.class).getClass().getClassLoader().loadClass(name);
         }
     };
 
@@ -67,11 +67,11 @@ public enum RuntimeModule {
     }
 
     public boolean isInstalled() {
-        return external().info != null;
+        return !isExternal() || external().info != null;
     }
 
     public boolean isExternal() {
-        return true;
+        return this != QUICKJS && this != THUNDER;
     }
 
     public String getPackageName() {
@@ -108,6 +108,14 @@ public enum RuntimeModule {
     }
 
     private synchronized PackageInfo getInstalledInfo() throws IOException {
+        if (!isExternal()) {
+            Context context = Runtime.context();
+            try {
+                return context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
+            } catch (PackageManager.NameNotFoundException e) {
+                throw new IOException("Unable to read bundled runtime version", e);
+            }
+        }
         PackageInfo info = external().info;
         if (info != null) verifyPackage(info);
         return info;
@@ -118,6 +126,7 @@ public enum RuntimeModule {
     }
 
     private synchronized void refreshPackage() {
+        if (!isExternal()) return;
         PackageInfo info = getExternalInfo();
         External state = external();
         PackageInfo previous = state.info;
@@ -127,6 +136,7 @@ public enum RuntimeModule {
     }
 
     public PackageInfo validate(File file) throws IOException {
+        if (!isExternal()) throw new IOException(title + " is bundled with the app");
         PackageInfo info = Runtime.context().getPackageManager().getPackageArchiveInfo(file.getPath(), signatureFlags() | PackageManager.GET_SIGNATURES);
         Metadata metadata = readMetadata(file, info);
         verifyHostLibrary(metadata);
@@ -168,6 +178,7 @@ public enum RuntimeModule {
 
     public synchronized Context getPackageContext() throws IOException, PackageManager.NameNotFoundException {
         require();
+        if (!isExternal()) return Runtime.context();
         External state = external();
         Metadata metadata = state.loadedMetadata != null ? state.loadedMetadata : getMetadata();
         Context context = Runtime.context().createPackageContext(getPackageName(), 0);
@@ -190,6 +201,7 @@ public enum RuntimeModule {
     public synchronized String requireRevision() throws IOException {
         require();
         if (isRestartRequired()) throw new RestartRequiredException(this);
+        if (!isExternal()) return Long.toString(getVersionCode());
         return getMetadata().digest;
     }
 
@@ -213,6 +225,10 @@ public enum RuntimeModule {
     }
 
     private <T extends RuntimePlugin> T createEntry(Class<T> type, External state) throws ReflectiveOperationException, IOException {
+        if (!isExternal()) {
+            Class<?> implementation = Class.forName(getEntryClass(), true, RuntimeModule.class.getClassLoader());
+            return type.cast(implementation.getConstructor().newInstance());
+        }
         Metadata metadata = getMetadata();
         clean();
         prepare(metadata);
@@ -229,6 +245,13 @@ public enum RuntimeModule {
     public synchronized String readAsset(String path) {
         try {
             require();
+            if (!isExternal()) {
+                String asset = path.startsWith("assets://") ? path.substring("assets://".length()) : path;
+                if (this != QUICKJS || !asset.matches("js/(lib|vendor)/[^/]+\\.js")) throw new IOException("Runtime asset is not declared");
+                try (InputStream input = Runtime.context().getAssets().open(asset)) {
+                    return Path.readOrThrow(input);
+                }
+            }
             if (this == BDJ) throw new IOException("BD-J preparation belongs to the player");
             External state = external();
             Metadata metadata = state.loadedMetadata == null ? getMetadata() : state.loadedMetadata;
@@ -394,7 +417,7 @@ public enum RuntimeModule {
     }
 
     public synchronized void clean() throws IOException {
-        if (this == BDJ) return;
+        if (!isExternal() || this == BDJ) return;
         External state = external();
         if (state.loaded != null || state.loadedMetadata != null) return;
         Metadata metadata = getMetadata();
@@ -719,6 +742,7 @@ public enum RuntimeModule {
     }
 
     private PackageInfo getExternalInfo() {
+        if (!isExternal()) return null;
         try {
             int flags = signatureFlags();
             if (this == OCR) flags |= PackageManager.GET_META_DATA;
@@ -781,6 +805,7 @@ public enum RuntimeModule {
     }
 
     public synchronized void require() {
+        if (!isExternal()) return;
         if (!isInstalled()) throw new MissingException(this);
         try {
             getMetadata();

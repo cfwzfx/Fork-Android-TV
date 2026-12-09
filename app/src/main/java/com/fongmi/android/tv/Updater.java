@@ -97,7 +97,7 @@ public class Updater {
 
     private List<RuntimeModule> getInstalledModules() {
         RuntimeModule.refresh();
-        return Arrays.stream(RuntimeModule.values()).filter(RuntimeModule::isInstalled).toList();
+        return Arrays.stream(RuntimeModule.values()).filter(RuntimeModule::isExternal).filter(RuntimeModule::isInstalled).toList();
     }
 
     private Map<RuntimeModule, Long> getModuleUpdates(List<RuntimeModule> installed, JSONObject catalog) throws IOException {

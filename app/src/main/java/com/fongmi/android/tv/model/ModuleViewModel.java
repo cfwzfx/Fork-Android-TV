@@ -8,6 +8,7 @@ import android.content.IntentFilter;
 import android.content.pm.PackageInstaller;
 import android.os.CancellationSignal;
 import android.os.OperationCanceledException;
+import android.os.PatternMatcher;
 
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
@@ -120,7 +121,7 @@ public final class ModuleViewModel extends AndroidViewModel {
     public ModuleViewModel(@NonNull Application application, RuntimeModule module) {
         super(application);
         this.module = module;
-        registerReceiver(application);
+        if (module.isExternal()) registerReceiver(application);
         check();
     }
 
@@ -131,6 +132,7 @@ public final class ModuleViewModel extends AndroidViewModel {
         filter.addAction(Intent.ACTION_PACKAGE_REMOVED);
         filter.addAction(Intent.ACTION_PACKAGE_CHANGED);
         filter.addDataScheme("package");
+        filter.addDataSchemeSpecificPart(module.getPackageName(), PatternMatcher.PATTERN_LITERAL);
         receiver = new BroadcastReceiver() {
             @Override
             public void onReceive(Context context, Intent intent) {
@@ -291,6 +293,7 @@ public final class ModuleViewModel extends AndroidViewModel {
         Status runtime = current.runtime();
         try {
             signal.throwIfCanceled();
+            if (!module.isExternal()) return new State(Phase.IDLE, getInstalledStatus(), -1, -1, null);
             boolean pending = !changed && RuntimeInstaller.hasPendingInstallation(module);
             Phase phase = Phase.IDLE;
             if (pending) {
@@ -343,6 +346,7 @@ public final class ModuleViewModel extends AndroidViewModel {
     }
 
     private Status getInstalledStatus() throws IOException {
+        if (!module.isExternal()) return new Status(RuntimeInstaller.getAbi(), module.getVersionName(), null, false, false, false, true);
         RuntimeModule.refresh();
         String installed = module.getVersionName();
         boolean restart = module == RuntimeModule.BDJ ? BdjRuntime.getStatus(getApplication()).restartRequired : module.isRestartRequired();
@@ -391,6 +395,7 @@ public final class ModuleViewModel extends AndroidViewModel {
     public int getRuntimeText(Status runtime) {
         if (runtime == null) return R.string.module_checking;
         if (runtime.abi() == null) return R.string.module_unsupported;
+        if (!module.isExternal()) return R.string.module_built_in;
         if (runtime.installedVersion() == null) return runtime.isUnavailable() ? R.string.module_unavailable : R.string.module_not_installed;
         if (runtime.restartRequired()) return R.string.module_restart;
         return runtime.updateAvailable() ? R.string.module_available : R.string.module_current;

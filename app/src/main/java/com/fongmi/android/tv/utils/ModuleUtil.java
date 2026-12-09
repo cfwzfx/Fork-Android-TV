@@ -36,6 +36,7 @@ public class ModuleUtil {
         boolean testing = state.phase() == ModuleViewModel.Phase.TESTING;
         boolean busy = state.isBusy() && !testing;
         String status = context.getString(testing ? model.getRuntimeText(runtime) : model.getStatusText(state));
+        if (!model.getModule().isExternal()) binding.title.setText(model.getTitle() + " · " + context.getString(R.string.module_built_in));
         binding.status.setImageResource(getStatusIcon(state));
         binding.status.setContentDescription(install ? context.getString(runtime.updateAvailable() ? R.string.module_update : R.string.module_download) : status);
         binding.status.setVisibility(busy ? View.GONE : View.VISIBLE);

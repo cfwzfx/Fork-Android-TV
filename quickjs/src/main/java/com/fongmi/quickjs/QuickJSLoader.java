@@ -8,6 +8,7 @@ public final class QuickJSLoader {
     }
 
     public static void init() {
-        RuntimeModule.QUICKJS.load(System::load);
+        if (RuntimeModule.QUICKJS.isExternal()) RuntimeModule.QUICKJS.load(System::load);
+        else System.loadLibrary("quickjs-wrapper");
     }
 }

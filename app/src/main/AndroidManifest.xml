@@ -27,8 +27,6 @@
         <package android:name="com.fongmi.runtime.bdj" />
         <package android:name="com.fongmi.runtime.python" />
         <package android:name="com.fongmi.runtime.nodejs" />
-        <package android:name="com.fongmi.runtime.quickjs" />
-        <package android:name="com.fongmi.runtime.thunder" />
         <package android:name="com.fongmi.runtime.mpv" />
         <package android:name="com.fongmi.runtime.ocr" />
         <package android:name="com.fongmi.runtime.silero" />

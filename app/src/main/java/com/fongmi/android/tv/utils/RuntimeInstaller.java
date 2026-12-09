@@ -59,6 +59,8 @@ public class RuntimeInstaller {
     }
 
     public static JSONObject getAsset(RuntimeModule module, CancellationSignal signal) throws IOException {
+        signal.throwIfCanceled();
+        if (!module.isExternal()) return null;
         JSONObject catalog = getCatalog(signal);
         JSONObject asset = catalog == null ? null : getExternalAsset(module, catalog);
         signal.throwIfCanceled();
@@ -81,6 +83,8 @@ public class RuntimeInstaller {
     }
 
     public static JSONObject getExternalAsset(RuntimeModule module, String url, CancellationSignal signal) throws IOException {
+        signal.throwIfCanceled();
+        if (!module.isExternal()) return null;
         JSONObject asset = getExternalAsset(module, getCatalog(url, signal));
         signal.throwIfCanceled();
         return asset;
@@ -104,6 +108,7 @@ public class RuntimeInstaller {
     }
 
     public static JSONObject getExternalAsset(RuntimeModule module, JSONObject catalog) throws IOException {
+        if (!module.isExternal()) return null;
         try {
             if (catalog.getInt("schema") != 1) throw new IOException("Unsupported runtime catalog");
             return selectAsset(module, catalog.getJSONArray("modules"));
@@ -162,6 +167,7 @@ public class RuntimeInstaller {
 
     public static File download(RuntimeModule module, JSONObject asset, File directory, CancellationSignal signal, Downloader.ProgressListener progress) throws IOException {
         signal.throwIfCanceled();
+        requireExternal(module);
         UpdatePackage update = getUpdatePackage(asset);
         if (!directory.isDirectory() && !directory.mkdirs()) throw new IOException("Unable to create runtime download directory");
         File file = new File(directory, asset.optLong("versionCode") + "-" + getFileName(module));
@@ -225,6 +231,7 @@ public class RuntimeInstaller {
     }
 
     public static boolean hasPendingInstallation(RuntimeModule module) {
+        if (!module.isExternal()) return false;
         var prefs = Prefers.getPrefers();
         String target = module.getPackageName();
         return target.equals(prefs.getString(INSTALL_PACKAGE, "")) || target.equals(prefs.getString(REMOVE_PACKAGE, ""));
@@ -236,7 +243,7 @@ public class RuntimeInstaller {
     }
 
     public static boolean isRemovable(RuntimeModule module) throws IOException {
-        return module.getVersionName() != null;
+        return module.isExternal() && module.getVersionName() != null;
     }
 
     public static synchronized void remove(RuntimeModule module, CancellationSignal signal) throws IOException {
@@ -312,6 +319,12 @@ public class RuntimeInstaller {
 
     private static void checkInstallation(Activity activity, String request, String target, long version, boolean returned) {
         try {
+            RuntimeModule module = getRuntime(target);
+            if (module != null && !module.isExternal()) {
+                clearInstallation(request);
+                App.post(() -> completeConfirmation(request));
+                return;
+            }
             boolean installed = checkInstalledVersion(request, target, version, returned);
             App.post(() -> finishConfirmation(activity, request, target, version, installed, returned));
         } catch (IOException | RuntimeException e) {
@@ -442,11 +455,16 @@ public class RuntimeInstaller {
 
     private static long validateInstallation(RuntimeModule module, File file, CancellationSignal signal) throws IOException {
         signal.throwIfCanceled();
+        requireExternal(module);
         long version = PackageInfoCompat.getLongVersionCode(module.validate(file));
         File directory = new File(Path.cache(), ApkCache.MODULE_DIRECTORY).getCanonicalFile();
         if (!directory.equals(file.getCanonicalFile().getParentFile()) || !file.getName().equals(getInstallationFile(module, version).getName())) throw new IOException("Invalid runtime installation file");
         Path.requireSpace(file, file.length());
         return version;
+    }
+
+    private static void requireExternal(RuntimeModule module) throws IOException {
+        if (!module.isExternal()) throw new IOException(module.title + " is built in");
     }
 
     private static void queueInstallation(String request, RuntimeModule module, File file, long version, CancellationSignal signal) throws IOException {

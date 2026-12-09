@@ -1,13 +1,50 @@
 # V4 自定义功能迁移记录
 
-更新于 2026-11-21。来源是 `me-release-danmu-v3` 的 5.6.3，末端提交为 `2492fff74`。目标是 `me-release-danmu-v4` 的 5.8.9，基线为 `5bf18d6ae`。迁移改动仍在工作区。正式构建等待与 5.8.9 匹配的定制播放器 AAR。
+更新于 2026-12-09。本文记录 `me-release-danmu-v4` 的自定义功能、当前构建方式和已知问题。当前基于上游 **5.9.3**（`cdc311120`），`targetSdk` 和 `compileSdk` 均为 37。上一轮迁移基于 5.8.9（`5bf18d6ae`），来源是 `me-release-danmu-v3` 的 5.6.3，迁移范围截至 `2492fff74`。
+
+## 5.9.3 运行模块
+
+手机版和电视版各自构建主 APK，每种设备按 ARM64（`arm64-v8a`）或 ARM32（`armeabi-v7a`）选包。安装主 APK 即可使用内置的 QuickJS 和迅雷，无需单独安装这两个模块。
+
+| 模块 | 交付方式 | 主要用途 |
+| --- | --- | --- |
+| QuickJS | 随主 APK 内置 | JavaScript 站源、脚本执行 |
+| Thunder（迅雷） | 随主 APK 内置 | 磁力、迅雷、电驴链接解析与任务 |
+| Python、Node.js、MPV、BD-J、OCR、Silero | 按需安装独立 APK，签名需与主 App 一致 | 保留上游模块机制 |
+
+- 主 App 依赖 `:quickjs` 和 `:thunder`。QuickJS 的 Java 桥接与 `assets/js/` 脚本来自 `:quickjs`，JNI 库来自 `quickjs/libs/runtime-release.aar`。迅雷的两个原生库随 `:thunder` 打包，加载顺序是 `libxl_stat.so`、`libxl_thunder_sdk.so`。 [主包依赖](../app/build.gradle) · [原生库打包](../buildSrc/src/main/groovy/com/fongmi/gradle/AbiApkPackaging.groovy)
+- `RuntimeModule` 从主 App 的类加载器加载内置入口，并从主包读取 QuickJS 的 `js/lib/` 和 `js/vendor/` 脚本。模块列表标注「内置」，详情显示主 App 版本并保留测试。内置模块随主 App 更新。 [运行时入口](../catvod/src/main/java/com/github/catvod/utils/RuntimeModule.java) · [模块状态](../app/src/main/java/com/fongmi/android/tv/model/ModuleViewModel.java)
+- 升级前装过 QuickJS 或迅雷模块的设备会使用主包内置版本。升级前遗留的这两个模块的安装确认记录会在恢复时清理。 [模块安装流程](../app/src/main/java/com/fongmi/android/tv/utils/RuntimeInstaller.java)
+
+## 5.9.3 构建与验收
+
+正式手机版和电视版都需要 **与 5.9.3 匹配** 的定制 Media3／MPV AAR，放在 `app/libs/`。构建会检查 `lib-mpvplayer-release.aar` 和 `lib-decoder-ffmpeg-release.aar` 的原生库。主包仍使用播放器 AAR 提供的编译接口，MPV 的运行库仍由独立模块提供。
+
+```powershell
+.\gradlew.bat :app:assembleMobileDebug :app:assembleLeanbackDebug
+```
+
+| 验证项 | 2026-12-09 结果 |
+| --- | --- |
+| 主项目手机／电视 Debug | 清单与资源合并通过，两个变体都合入 QuickJS 脚本。完整构建受缺少配套播放器 AAR 阻塞，未产出本次主包。 |
+| 独立验证用 APK | ARM32 和 ARM64 均确认包含 `libquickjs-wrapper.so`、`libxl_stat.so`、`libxl_thunder_sdk.so` 和 QuickJS 辅助脚本，包内原生库 ZIP 对齐检查通过。 |
+| ARM64／4 KB 模拟器 | 未安装独立运行模块时，QuickJS 原生执行、辅助脚本读取与迅雷链接解析自检通过。 |
+| ARM64／Android 17／16 KB 模拟器 | QuickJS 自检通过。现有 `libxl_thunder_sdk.so` 因 ELF 段对齐无法加载，开启现有的 `pageSizeCompat` 后复测结果相同。修复需要兼容 16 KB 的迅雷 SDK 原生库。 |
+
+配套 AAR 到位后，用正式主包复核手机和电视的两个 ABI。先检查 APK 中的三个内置原生库和 QuickJS 脚本，再在未安装独立 QuickJS／迅雷模块的设备上打开「模块」页面，分别运行两项测试。迅雷在 4 KB 和 16 KB 环境分别验收，APK 的 ZIP 对齐结果和原生库实际加载结果分开记录。
+
+## 后续维护
+
+- 每次改动自定义功能时，在同一个 `自定义功能 - …` 提交里同步更新本文。记录用户可见行为、受影响的模块或权限、构建依赖，以及实际验证结果和未验证项。权限行为变化也同步更新 [权限说明](PERMISSION_CHANGES.md)。
+- 升级上游前记录旧基线和 V4 分支位置。获取最新 `origin/release` 后，将 V4 的自定义提交按原顺序放到新基线之后。完成后用 `git log --oneline origin/release..HEAD` 检查，更新本文顶部的版本与基线。
+- 更新运行时或播放器 AAR 时，记录依赖版本和来源，重新验证两个变体、两个 ABI 以及有影响的系统环境。历史结果保留对应版本，不用于判断新版的验证状态。
 
 ## 迁移范围
 
-范围以 V3 中标题以「自定义功能 - 」开头的 15 个提交为准。可用下面的命令列出来源。V3 的专题记录可通过 `git show me-release-danmu-v3:docs/OFFLINE_CACHE.md` 和 `git show me-release-danmu-v3:docs/CURRENT_STATUS.md` 查阅。
+初次迁移以 V3 截至 `2492fff74` 的 15 个自定义功能提交为准。V3 的专题记录可通过 `git show me-release-danmu-v3:docs/OFFLINE_CACHE.md` 和 `git show me-release-danmu-v3:docs/CURRENT_STATUS.md` 查阅。
 
 ```sh
-git log me-release-danmu-v3 --reverse --oneline --grep='^自定义功能 - '
+git log 2492fff74 --reverse --oneline --grep='^自定义功能 - '
 ```
 
 | 功能 | V4 接入情况 | V3 来源 |
@@ -26,19 +63,9 @@ git log me-release-danmu-v3 --reverse --oneline --grep='^自定义功能 - '
 - 缓存播放优先采用 V4 请求明确指定的起播位置，例如切换清晰度时的位置。手机选集弹窗重建时会恢复缓存入口与剧集数据。 [播放控制器](../app/src/main/java/com/fongmi/android/tv/playback/vod/VodPlaybackController.java) · [选集弹窗](../app/src/mobile/java/com/fongmi/android/tv/ui/dialog/EpisodeListDialog.java)
 - 主项目的 Debug 包名为 `com.fongmi.android.tv.debug`，Release 为 `com.fongmi.android.tv`。Debug 桌面名称增加 `- Debug`。本地兼容验证包使用 `com.fongmi.android.tv.migrationcheck`，和原应用可以共存。 [Gradle 配置](../app/build.gradle) · [Debug 名称资源](../app/src/debug/res/values-zh-rCN/strings.xml)
 
-## 构建与运行模块
-
-正式手机版和电视版需要同一版本的定制 Media3 和 MPV 编译 AAR，放在 `app/libs`。V3 的 AAR 与 5.8.9 的播放器 API 不兼容。正式 Debug 的构建命令如下。
-
-```powershell
-.\gradlew.bat --configure-on-demand :app:assembleMobileDebug :app:assembleLeanbackDebug
-```
+## 5.8.9 迁移时的构建与验证
 
 本机用 5.8.7 的 CI 产物做过隔离构建，工作目录是 `.gradle/v4-deps/compat-smoke`。这套库通过 ARM32、ARM64 原生链接检查。兼容包关闭了插帧及部分实时输出切换，预加载跳转使用普通跳转。画面预设报错已在兼容包的着色器资源中修补。音频直通和杜比视界在播放中切换时会提示当前兼容包缺少接口。这些兼容处理都在本地验证目录。 [5.8.7 播放器 CI 制品来源](https://github.com/developer-wlj/media-fm/actions/runs/41651867808)
-
-V4 的 Python、Node.js、QuickJS、Thunder、MPV 和 BD-J 作为独立 APK 安装，主 App 会校验模块签名与自身一致。普通 ExoPlayer 播放、缓存和内置 WebView 嗅探可以在无模块时工作。特定站源或解析器调用脚本运行环境时需要对应模块。六个已检查的 ARM64 模块包均无独立权限声明，加载后的代码使用主 App 权限。 [模块发布清单](https://github.com/FongMi/Release/releases/download/module/catalog.json) · [加载和签名校验](../catvod/src/main/java/com/github/catvod/utils/RuntimeModule.java)
-
-## 验证与待办
 
 以下设备结果来自 5.8.7 兼容验证包。日志在本机的 `.gradle/v4-deps`，不随仓库分发。
 

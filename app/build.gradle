@@ -117,6 +117,9 @@ AbiApkPackaging.configure(project, SingleArtifact.APK.INSTANCE)
 dependencies {
     implementation fileTree(dir: "libs", include: ["*.aar"])
     implementation project(':catvod')
+    implementation project(':quickjs')
+    implementation project(':thunder')
+    runtimeOnly files(rootProject.file('quickjs/libs/runtime-release.aar'))
     implementation libs.appcompat
     implementation libs.concurrent.futures
     implementation libs.lifecycle.service

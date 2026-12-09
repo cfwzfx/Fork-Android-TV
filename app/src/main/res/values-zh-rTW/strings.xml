@@ -308,6 +308,7 @@
     <string name="module_environment_ready">環境就緒</string>
     <string name="module_checking">檢查中…</string>
     <string name="module_current">已安裝</string>
+    <string name="module_built_in">內建</string>
     <string name="module_available">可更新</string>
     <string name="module_not_installed">未安裝</string>
     <string name="error_module_missing">%1$s 未安裝，請至模組管理下載</string>

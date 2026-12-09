@@ -14,7 +14,11 @@ import com.xunlei.downloadlib.parameter.XLTaskLocalUrl;
 class XLLoader {
 
     public XLLoader() {
-        RuntimeModule.THUNDER.load(path -> System.load(path));
+        if (RuntimeModule.THUNDER.isExternal()) RuntimeModule.THUNDER.load(System::load);
+        else {
+            System.loadLibrary("xl_stat");
+            System.loadLibrary("xl_thunder_sdk");
+        }
     }
 
     public native int createBtMagnetTask(String str, String str2, String str3, GetTaskId getTaskId);
