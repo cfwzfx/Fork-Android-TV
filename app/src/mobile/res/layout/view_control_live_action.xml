@@ -29,11 +29,6 @@
             tools:text="來源 1" />
 
         <com.google.android.material.textview.MaterialTextView
-            android:id="@+id/player"
-            style="@style/Control"
-            android:text="@string/player_engine" />
-
-        <com.google.android.material.textview.MaterialTextView
             android:id="@+id/decoder"
             style="@style/Control"
             android:text="@string/decoder_action" />

@@ -32,10 +32,10 @@ const quickLinks: Entry[] = [
   },
   {
     title: "播放指令",
-    description: "Exo 與 mpv 的播放按鈕、指令和使用限制",
+    description: "ExoPlayer 的播放按鈕、指令和使用限制",
     href: "/commands",
-    names: ["Exo", "mpv"],
-    keywords: "播放指令 按鈕 Lua 腳本 mp.commandv 新增",
+    names: ["Exo", "ExoPlayer"],
+    keywords: "播放指令 按鈕 新增",
   },
   {
     title: "自訂翻譯服務",
@@ -121,7 +121,7 @@ const entries: Entry[] = [
     description: "Python、QuickJS-NG、Node.js 獨立 runtime APK 的安裝、更新與檢測",
     href: "/spider#modules",
     names: ["安裝爬蟲執行模組", "runtime APK", "QuickJS-NG", "模組安裝"],
-    keywords: "模組 缺少 不相容 ABI 重新啟動 Thunder mpv BD-J",
+    keywords: "模組 缺少 不相容 ABI 重新啟動 Thunder BD-J",
   },
   {
     title: "測試爬蟲",
@@ -428,7 +428,7 @@ const entries: Entry[] = [
   },
   {
     title: "音軌切換",
-    description: "Exo、mpv 的音軌循環、指定、關閉與自動選軌指令",
+    description: "ExoPlayer 的音軌循環、指定、關閉與自動選軌指令",
     href: "/commands#track-selection",
     names: ["aid", "audio", "cycle aid", "cycle audio", "set aid", "set audio", "cycle-values aid", "cycle-values audio"],
     keywords: "音軌 上一軌 下一軌 關閉音訊 自動選軌 no auto up down 反向 ID",

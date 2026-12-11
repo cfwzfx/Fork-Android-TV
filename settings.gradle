@@ -17,6 +17,17 @@ dependencyResolutionManagement {
         google()
         flatDir { dirs "$rootDir/app/libs" }
         maven { url = "https://jitpack.io" }
+        exclusiveContent {
+            forRepository {
+                ivy {
+                    name = 'FongMiPythonRuntime'
+                    url = 'https://github.com/FongMi/Release/releases/download/module'
+                    patternLayout { artifact '[module]-[revision]-[classifier].[ext]' }
+                    metadataSources { artifact() }
+                }
+            }
+            filter { includeModule('com.fongmi.runtime', 'runtime-python') }
+        }
     }
 }
 

@@ -50,6 +50,7 @@ public class RuntimeInstaller {
     private static final String INSTALL_VERSION = "runtimeInstallVersion";
     private static final String INSTALL_OPENED = "runtimeInstallOpened";
     private static final String REMOVE_PACKAGE = "runtimeRemovePackage";
+    private static final String RETIRED_MPV_PACKAGE = "com.fongmi.runtime.mpv";
     private static String confirmationRequest = "";
     private static Closeable retainedApk;
     private static boolean removing;
@@ -320,7 +321,7 @@ public class RuntimeInstaller {
     private static void checkInstallation(Activity activity, String request, String target, long version, boolean returned) {
         try {
             RuntimeModule module = getRuntime(target);
-            if (module != null && !module.isExternal()) {
+            if (RETIRED_MPV_PACKAGE.equals(target) || module != null && !module.isExternal()) {
                 clearInstallation(request);
                 App.post(() -> completeConfirmation(request));
                 return;
@@ -415,6 +416,7 @@ public class RuntimeInstaller {
         if (module == null) {
             if (!prefs.edit().remove(REMOVE_PACKAGE).commit()) throw new IOException("Unable to clear runtime removal");
             wakeInstallers();
+            if (RETIRED_MPV_PACKAGE.equals(target)) return;
             throw new IOException("Runtime removal package mismatch");
         }
         removing = true;

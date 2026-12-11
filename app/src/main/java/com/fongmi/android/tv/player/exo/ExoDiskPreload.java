@@ -11,38 +11,49 @@ import com.github.catvod.utils.Auth;
 
 import java.util.Map;
 
-final class ExoDiskPreload {
+public class ExoDiskPreload {
 
     private final PriorityTaskManager priorityTaskManager;
     private DiskPreloadManager manager;
     private Map<String, String> headers;
     private Auth.Context auth;
+    private ExoPlayer player;
 
-    ExoDiskPreload(PriorityTaskManager priorityTaskManager) {
-        this.priorityTaskManager = priorityTaskManager;
+    public ExoDiskPreload() {
+        this.priorityTaskManager = new PriorityTaskManager();
     }
 
-    void start(ExoPlayer player, MediaItem mediaItem) {
+    public void start(ExoPlayer player, MediaItem mediaItem) {
+        stop();
         if (!PreloadSetting.isEnabled() || ConcatenatingUrl.matches(mediaItem.localConfiguration.uri.toString())) {
-            release();
+            releaseManager();
             return;
         }
         Map<String, String> headers = ExoUtil.extractHeaders(mediaItem);
         Auth.Context auth = ExoUtil.extractAuth(mediaItem);
         if (manager == null || !headers.equals(this.headers) || auth != this.auth) {
-            release();
+            releaseManager();
             manager = createManager(headers, auth);
             this.headers = headers;
             this.auth = auth;
         }
+        this.player = player;
+        player.setPriorityTaskManager(priorityTaskManager);
         manager.start(player, mediaItem, createOptions());
     }
 
-    void stop() {
+    public void stop() {
         if (manager != null) manager.stop();
+        if (player != null) player.setPriorityTaskManager(null);
+        player = null;
     }
 
-    void release() {
+    public void release() {
+        stop();
+        releaseManager();
+    }
+
+    private void releaseManager() {
         if (manager == null) return;
         manager.release();
         manager = null;

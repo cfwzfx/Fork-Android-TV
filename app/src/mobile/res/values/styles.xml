@@ -42,7 +42,7 @@
         <item name="android:padding">8dp</item>
     </style>
 
-    <style name="MpvScriptItem">
+    <style name="PlaybackCommandItem">
         <item name="android:background">@drawable/shape_accent</item>
     </style>
 

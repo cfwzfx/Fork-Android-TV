@@ -48,10 +48,6 @@
         </activity>
 
         <activity
-            android:name=".ui.activity.TranslationServicesActivity"
-            android:exported="false" />
-
-        <activity
             android:name=".ui.activity.ExternalActivity"
             android:documentLaunchMode="never"
             android:excludeFromRecents="true"

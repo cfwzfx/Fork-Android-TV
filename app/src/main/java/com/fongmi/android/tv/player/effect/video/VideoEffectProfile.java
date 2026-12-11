@@ -104,6 +104,11 @@ public final class VideoEffectProfile {
         return temperature;
     }
 
+    boolean isNoOp() {
+        return saturation == 1.0f && contrast == 1.0f && brightness == 0.0f && gamma == 1.0f
+                && hue == 0.0f && temperature == 0.0f && sharpness == 0.0f && shadowLift == 0.0f;
+    }
+
     public VideoAdjustment toAdjustment() {
         return new VideoAdjustment.Builder().setSaturation(saturation).setContrast(contrast)
                 .setBrightness(brightness).setGamma(gamma).setHue(hue).setRedGain(redGain())

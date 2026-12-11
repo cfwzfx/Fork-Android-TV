@@ -9,9 +9,9 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.MediaItem;
-import androidx.media3.common.PriorityTaskManager;
+import androidx.media3.common.MimeTypes;
 import androidx.media3.common.audio.AudioProcessor;
-import androidx.media3.decoder.ffmpeg.FfmpegMotionRenderersFactory;
+import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.DecoderManager;
 import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.ExoPlayer;
@@ -31,7 +31,7 @@ import androidx.media3.exoplayer.trackselection.DecodeTrackSelector;
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
 
 import com.fongmi.android.tv.App;
-import com.fongmi.android.tv.player.track.TrackUtil;
+import com.fongmi.android.tv.player.track.LangUtil;
 import com.fongmi.android.tv.setting.OutputSetting;
 import com.fongmi.android.tv.setting.PlayerSetting;
 import com.fongmi.android.tv.setting.SpeedSetting;
@@ -44,8 +44,8 @@ import java.util.stream.Collectors;
 
 public final class ExoUtil {
 
-    public static ExoPlayer buildPlayer(DefaultPreloadManager.Builder preloadManagerBuilder, PriorityTaskManager priorityTaskManager) {
-        ExoPlayer.Builder playerBuilder = new ExoPlayer.Builder(App.get()).setSkipSilenceEnabled(SpeedSetting.isSkipSilence()).setPriorityTaskManager(priorityTaskManager);
+    public static ExoPlayer buildPlayer(DefaultPreloadManager.Builder preloadManagerBuilder) {
+        ExoPlayer.Builder playerBuilder = new ExoPlayer.Builder(App.get()).setSkipSilenceEnabled(SpeedSetting.isSkipSilence());
         ExoPlayer player = preloadManagerBuilder.buildExoPlayer(playerBuilder);
         player.setAudioAttributes(AudioAttributes.DEFAULT, true);
         player.setHandleAudioBecomingNoisy(true);
@@ -74,16 +74,19 @@ public final class ExoUtil {
 
     static void configureTrackSelector(DecodeTrackSelector trackSelector) {
         DefaultTrackSelector.Parameters.Builder builder = trackSelector.buildUponParameters();
+        if (OutputSetting.isPreferAAC()) builder.setPreferredAudioMimeType(MimeTypes.AUDIO_AAC);
+        builder.setPreferredTextLanguages(LangUtil.getPreferredTextLanguages());
         builder.setTunnelingEnabled(OutputSetting.isTunnelingEnabled());
-        trackSelector.setParameters(TrackUtil.buildSelectionParameters(builder));
+        builder.setForceHighestSupportedBitrate(true);
+        trackSelector.setParameters(builder.build());
     }
 
     static RenderersFactory buildRenderersFactory() {
-        return new ExoRenderersFactory(null, null, null, null, 0);
+        return new ExoRenderersFactory(null, null, null, null);
     }
 
-    static RenderersFactory buildRenderersFactory(AudioProcessor audioProcessor, TextOutput secondaryTextOutput, LibassPlaybackSession libassPlaybackSession, DecoderManager decoderManager, int motionFps, boolean decoderPrewarmingEnabled) {
-        return new ExoRenderersFactory(audioProcessor, secondaryTextOutput, libassPlaybackSession, decoderManager, motionFps).setEnableRuntimeUpdates(true).experimentalSetEnableMediaCodecVideoRendererPrewarming(decoderPrewarmingEnabled);
+    static RenderersFactory buildRenderersFactory(AudioProcessor audioProcessor, TextOutput secondaryTextOutput, LibassPlaybackSession libassPlaybackSession, DecoderManager decoderManager, boolean decoderPrewarmingEnabled) {
+        return new ExoRenderersFactory(audioProcessor, secondaryTextOutput, libassPlaybackSession, decoderManager).experimentalSetEnableMediaCodecVideoRendererPrewarming(decoderPrewarmingEnabled);
     }
 
     private static AudioSink buildAudioSink(Context context, boolean enableFloatOutput, boolean enableAudioOutputPlaybackParams, @Nullable AudioProcessor audioProcessor) {
@@ -92,14 +95,14 @@ public final class ExoUtil {
         return builder.build();
     }
 
-    private static final class ExoRenderersFactory extends FfmpegMotionRenderersFactory {
+    private static final class ExoRenderersFactory extends DefaultRenderersFactory {
 
         @Nullable private final AudioProcessor audioProcessor;
         @Nullable private final TextOutput secondaryTextOutput;
         @Nullable private final LibassPlaybackSession libassPlaybackSession;
 
-        private ExoRenderersFactory(@Nullable AudioProcessor audioProcessor, @Nullable TextOutput secondaryTextOutput, @Nullable LibassPlaybackSession libassPlaybackSession, @Nullable DecoderManager decoderManager, int motionFps) {
-            super(App.get(), motionFps == 0 ? 60 : motionFps, 480, motionFps != 0);
+        private ExoRenderersFactory(@Nullable AudioProcessor audioProcessor, @Nullable TextOutput secondaryTextOutput, @Nullable LibassPlaybackSession libassPlaybackSession, @Nullable DecoderManager decoderManager) {
+            super(App.get());
             this.audioProcessor = audioProcessor;
             this.secondaryTextOutput = secondaryTextOutput;
             this.libassPlaybackSession = libassPlaybackSession;
@@ -107,7 +110,6 @@ public final class ExoUtil {
             setEnableDecoderFallback(decoderManager != null);
             setEnableSurfaceControlFrameRetention(true);
             setExtensionRendererMode(EXTENSION_RENDERER_MODE_ON);
-            setAudioPassthroughEnabled(OutputSetting.isAudioPassThrough());
             setDolbyVisionOutputPolicy(OutputSetting.getDolbyVisionOutputPolicy());
         }
 

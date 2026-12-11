@@ -31,6 +31,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.zip.CRC32;
 import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 import java.util.zip.ZipOutputStream;
 
 public final class Platform extends Python.Platform {
@@ -50,18 +51,60 @@ public final class Platform extends Python.Platform {
         context = Runtime.context();
         preferences = context.getSharedPreferences(Common.ASSET_DIR, Context.MODE_PRIVATE);
         try {
-            RuntimeModule.PYTHON.load(path -> System.load(path));
-            File directory = RuntimeModule.PYTHON.getDirectory();
             abi = PackageAbi.get();
-            buildJson = readBuild(new FileInputStream(new File(directory, "chaquopy/build.json")));
+            if (RuntimeModule.PYTHON.isExternal()) {
+                RuntimeModule.PYTHON.load(System::load);
+                File directory = RuntimeModule.PYTHON.getDirectory();
+                buildJson = readBuild(new FileInputStream(new File(directory, "chaquopy/build.json")));
+                assetHashes = buildJson.getJSONObject("assets");
+                assets = getRuntimeAssets(directory);
+            } else {
+                loadBundledLibraries();
+                assets = openBundledAssets();
+                buildJson = readBuild(assets.open("chaquopy/build.json"));
+                assetHashes = buildJson.getJSONObject("assets");
+            }
             if (!buildJson.getString("python_version").equals("3.10")) throw new IOException("Unsupported Python version");
-            assetHashes = buildJson.getJSONObject("assets");
-            assets = getRuntimeAssets(directory);
             importerContext = createImporterContext();
         } catch (IOException | JSONException e) {
             throw new RuntimeException("Failed to initialize Chaquopy", e);
         }
         setImporterAbi(abi);
+    }
+
+    private static void loadBundledLibraries() {
+        for (String library : new String[]{"crypto_python", "ssl_python", "sqlite3_python", "crypto_chaquopy",
+                "ssl_chaquopy", "sqlite3_chaquopy", "python3.10", "python3", "chaquopy_java"}) {
+            System.loadLibrary(library);
+        }
+    }
+
+    private AssetManager openBundledAssets() throws IOException {
+        String asset = "python-runtime/" + abi + ".apk";
+        long crc;
+        try (ZipFile apk = new ZipFile(context.getApplicationInfo().sourceDir)) {
+            ZipEntry entry = apk.getEntry("assets/" + asset);
+            if (entry == null) throw new IOException("Missing bundled Python assets for " + abi);
+            crc = entry.getCrc();
+        }
+        File directory = new File(context.getNoBackupFilesDir(), "bundled-python");
+        if (!directory.isDirectory() && !directory.mkdirs() && !directory.isDirectory()) {
+            throw new IOException("Unable to create bundled Python directory");
+        }
+        File snapshot = new File(directory, "assets-" + abi + "-" + Long.toHexString(crc) + ".apk");
+        if (!snapshot.isFile()) {
+            writeReadOnlySnapshot(snapshot, output -> {
+                try (InputStream input = context.getAssets().open(asset)) {
+                    byte[] buffer = new byte[64 * 1024];
+                    int count;
+                    while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+                }
+                output.getFD().sync();
+            });
+        }
+        AssetManager manager = openSnapshot(snapshot);
+        pruneSnapshots(directory, snapshot, "assets-" + abi + "-[0-9a-f]+\\.apk");
+        return manager;
     }
 
     private Context createImporterContext() {
@@ -118,13 +161,13 @@ public final class Platform extends Python.Platform {
     private AssetManager getRuntimeAssets(File directory) throws IOException, JSONException {
         File snapshot = new File(directory, "assets-" + assetHashes.getString("app.imy") + ".apk");
         if (!snapshot.isFile()) writeSnapshot(snapshot, directory);
-        pruneSnapshots(directory, snapshot);
+        pruneSnapshots(directory, snapshot, "assets-[0-9a-f]{40}\\.apk");
         return openSnapshot(snapshot);
     }
 
-    private void pruneSnapshots(File directory, File snapshot) throws IOException {
+    private void pruneSnapshots(File directory, File snapshot, String pattern) throws IOException {
         File[] snapshots = directory.listFiles();
-        if (snapshots != null) for (File file : snapshots) if (file.isFile() && file.getName().matches("assets-[0-9a-f]{40}\\.apk") && !file.equals(snapshot) && !file.delete() && file.exists()) throw new IOException("Unable to remove old Python asset snapshot");
+        if (snapshots != null) for (File file : snapshots) if (file.isFile() && file.getName().matches(pattern) && !file.equals(snapshot) && !file.delete() && file.exists()) throw new IOException("Unable to remove old Python asset snapshot");
     }
 
     private AssetManager openSnapshot(File snapshot) throws IOException {
@@ -140,19 +183,32 @@ public final class Platform extends Python.Platform {
     }
 
     private void writeSnapshot(File snapshot, File directory) throws IOException {
-        File temporary = File.createTempFile("assets-", ".tmp", directory);
-        try (FileOutputStream output = new FileOutputStream(temporary); ZipOutputStream zip = new ZipOutputStream(output)) {
+        writeReadOnlySnapshot(snapshot, output -> {
+            try (ZipOutputStream zip = new ZipOutputStream(output)) {
+                addDirectory(zip, new File(directory, "chaquopy"), "assets/chaquopy");
+                addEntry(zip, "assets/chaquopy/build.json", buildJson.toString().getBytes(StandardCharsets.UTF_8));
+                zip.finish();
+                zip.flush();
+                output.getFD().sync();
+            }
+        });
+    }
+
+    private void writeReadOnlySnapshot(File snapshot, SnapshotWriter writer) throws IOException {
+        File temporary = File.createTempFile("assets-", ".tmp", snapshot.getParentFile());
+        try (FileOutputStream output = new FileOutputStream(temporary)) {
             Os.chmod(temporary.getPath(), 0400);
-            addDirectory(zip, new File(directory, "chaquopy"), "assets/chaquopy");
-            addEntry(zip, "assets/chaquopy/build.json", buildJson.toString().getBytes(StandardCharsets.UTF_8));
-            zip.finish();
-            output.getFD().sync();
+            writer.write(output);
             Os.rename(temporary.getPath(), snapshot.getPath());
         } catch (ErrnoException e) {
             throw new IOException("Unable to prepare Python asset snapshot", e);
         } finally {
             if (!temporary.delete() && temporary.exists()) throw new IOException("Unable to remove Python asset staging file");
         }
+    }
+
+    private interface SnapshotWriter {
+        void write(FileOutputStream output) throws IOException;
     }
 
     private void addDirectory(ZipOutputStream zip, File directory, String path) throws IOException {

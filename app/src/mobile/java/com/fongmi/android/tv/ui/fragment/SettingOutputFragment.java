@@ -1,7 +1,6 @@
 package com.fongmi.android.tv.ui.fragment;
 
 import android.content.DialogInterface;
-import android.os.Build;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -12,12 +11,9 @@ import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.databinding.FragmentSettingOutputBinding;
-import com.fongmi.android.tv.player.mpv.MpvUtil;
 import com.fongmi.android.tv.setting.OutputSetting;
-import com.fongmi.android.tv.setting.PlayerSetting;
 import com.fongmi.android.tv.setting.Setting;
 import com.fongmi.android.tv.ui.base.BaseFragment;
-import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
@@ -38,7 +34,6 @@ public class SettingOutputFragment extends BaseFragment {
     @Override
     protected void initView() {
         renderModes = ResUtil.getStringArray(R.array.select_render);
-        setVisible();
         refresh();
     }
 
@@ -46,32 +41,13 @@ public class SettingOutputFragment extends BaseFragment {
     protected void initEvent() {
         mBinding.render.setOnClickListener(this::setRender);
         mBinding.dolbyVisionOutput.setOnClickListener(this::showDolbyVisionOutput);
-        mBinding.audioPassThrough.setOnClickListener(this::setAudioPassThrough);
         mBinding.tunnel.setOnClickListener(this::setTunnel);
-        mBinding.motion.setOnClickListener(this::showMotion);
-        mBinding.mpvGpuNext.setOnClickListener(this::setMpvGpuNext);
-        mBinding.mpvVulkan.setOnClickListener(this::setMpvVulkan);
         mBinding.aac.setOnClickListener(this::setAAC);
-    }
-
-    private void setVisible() {
-        boolean exo = PlayerSetting.isExo();
-        boolean vulkan = !exo && MpvUtil.isVulkanSupported();
-        boolean motionSupported = exo ? Build.VERSION.SDK_INT >= Build.VERSION_CODES.O : vulkan;
-        boolean showMpvOptions = !exo && !MpvUtil.isMotionEnabled();
-        mBinding.tunnel.setVisibility(exo ? View.VISIBLE : View.GONE);
-        mBinding.motion.setVisibility(motionSupported ? View.VISIBLE : View.GONE);
-        mBinding.mpvGpuNext.setVisibility(showMpvOptions ? View.VISIBLE : View.GONE);
-        mBinding.mpvVulkan.setVisibility(showMpvOptions && vulkan ? View.VISIBLE : View.GONE);
     }
 
     private void refresh() {
         updateRenderAndTunnel();
-        updateMotion();
         updateDolbyVisionOutput();
-        mBinding.audioPassThroughText.setText(Setting.getSwitch(OutputSetting.isAudioPassThrough()));
-        mBinding.mpvGpuNextText.setText(Setting.getSwitch(OutputSetting.isMpvGpuNext()));
-        mBinding.mpvVulkanText.setText(Setting.getSwitch(OutputSetting.isMpvVulkan()));
         mBinding.aacText.setText(Setting.getSwitch(OutputSetting.isPreferAAC()));
     }
 
@@ -81,7 +57,6 @@ public class SettingOutputFragment extends BaseFragment {
     }
 
     private void setTunnel(View view) {
-        if (PlayerSetting.isMpv()) return;
         OutputSetting.putTunnel(!OutputSetting.isTunnel());
         updateRenderAndTunnel();
     }
@@ -104,38 +79,6 @@ public class SettingOutputFragment extends BaseFragment {
 
     private void updateDolbyVisionOutput() {
         mBinding.dolbyVisionOutputText.setText(ResUtil.getStringArray(R.array.select_dolby_vision_output)[OutputSetting.getDolbyVisionOutputPolicy()]);
-    }
-
-    private void setAudioPassThrough(View view) {
-        OutputSetting.putAudioPassThrough(!OutputSetting.isAudioPassThrough());
-        mBinding.audioPassThroughText.setText(Setting.getSwitch(OutputSetting.isAudioPassThrough()));
-    }
-
-    private void showMotion(View view) {
-        String[] items = ResUtil.getStringArray(R.array.select_motion);
-        new MaterialAlertDialogBuilder(requireActivity()).setTitle(R.string.player_motion).setNegativeButton(R.string.dialog_negative, null).setSingleChoiceItems(items, OutputSetting.getMotion(), this::onMotion).show();
-    }
-
-    private void onMotion(DialogInterface dialog, int which) {
-        OutputSetting.putMotion(which);
-        updateMotion();
-        setVisible();
-        Notify.show(R.string.player_motion_restart);
-        dialog.dismiss();
-    }
-
-    private void updateMotion() {
-        mBinding.motionText.setText(ResUtil.getStringArray(R.array.select_motion)[OutputSetting.getMotion()]);
-    }
-
-    private void setMpvGpuNext(View view) {
-        OutputSetting.putMpvGpuNext(!OutputSetting.isMpvGpuNext());
-        mBinding.mpvGpuNextText.setText(Setting.getSwitch(OutputSetting.isMpvGpuNext()));
-    }
-
-    private void setMpvVulkan(View view) {
-        OutputSetting.putMpvVulkan(!OutputSetting.isMpvVulkan());
-        mBinding.mpvVulkanText.setText(Setting.getSwitch(OutputSetting.isMpvVulkan()));
     }
 
     private void setAAC(View view) {

@@ -343,7 +343,7 @@ export default function SpiderPage() {
             <h2>安裝執行模組</h2>
             <p>
               在 App 的模組頁安裝 Python、QuickJS 或 Node.js 的獨立 APK。
-              Thunder、mpv 與 BD-J 也在此管理，按需要安裝。
+              Thunder 與 BD-J 也在此管理，按需要安裝。
             </p>
             <div className="loader-list">
               <article>

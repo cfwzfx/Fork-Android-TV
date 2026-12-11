@@ -40,7 +40,6 @@ public enum RuntimeModule {
     NODEJS("nodejs", "Node.js", "libnode.so"),
     QUICKJS("quickjs", "QuickJS", "libquickjs-wrapper.so"),
     THUNDER("thunder", "Thunder", "libxl_thunder_sdk.so"),
-    MPV("mpv", "MPV", "libplayer.so"),
     BDJ("bdj", "BD-J", ""),
     OCR("ocr", "OCR", "libmlkit_google_ocr_pipeline.so"),
     SILERO("silero", "Silero", "libonnxruntime4j_jni.so");
@@ -71,7 +70,7 @@ public enum RuntimeModule {
     }
 
     public boolean isExternal() {
-        return this != QUICKJS && this != THUNDER;
+        return this != PYTHON && this != QUICKJS;
     }
 
     public String getPackageName() {
@@ -84,7 +83,6 @@ public enum RuntimeModule {
             case NODEJS -> "catvod-nodejs-plugin-v3";
             case QUICKJS -> "fongmi-quickjs-ng-0.17-v13";
             case THUNDER -> "catvod-thunder-plugin-v1";
-            case MPV -> "mpv-jni-ffmpeg-shared-v1";
             case BDJ -> "libbluray-1.4.1-openjdk8-zero-v1";
             case OCR -> "subtitle-ocr-mlkit-v1";
             case SILERO -> "speech-silero-v1";
@@ -139,7 +137,6 @@ public enum RuntimeModule {
         if (!isExternal()) throw new IOException(title + " is bundled with the app");
         PackageInfo info = Runtime.context().getPackageManager().getPackageArchiveInfo(file.getPath(), signatureFlags() | PackageManager.GET_SIGNATURES);
         Metadata metadata = readMetadata(file, info);
-        verifyHostLibrary(metadata);
         try (ZipFile apk = new ZipFile(file)) {
             if (!getEntryClass().isEmpty()) verifyDex(apk);
             verifyPayloads(apk, metadata);
@@ -358,7 +355,6 @@ public enum RuntimeModule {
         if (state.complete) return;
         try {
             Metadata metadata = state.loadedMetadata == null ? getMetadata() : state.loadedMetadata;
-            verifyHostLibrary(metadata);
             prepare(metadata);
             pinAssets(metadata);
             loadLibraries(loader, state, metadata);
@@ -484,10 +480,9 @@ public enum RuntimeModule {
         verifyMetadata(json, info, abi);
         List<Payload> files = readPayloads(json, abi);
         verifyJavaRuntime(json, info);
-        String hostCppSha256 = this == MPV ? readHostCppSha256(json.getJSONObject("hostLibraries")) : null;
         String digest = hash(new ByteArrayInputStream(bytes));
         if (this == BDJ || this == OCR || this == SILERO) verifyPayloadSizes(apk, files);
-        return new Metadata(info, abi, digest, List.copyOf(files), hostCppSha256);
+        return new Metadata(info, abi, digest, List.copyOf(files));
     }
 
     private static void verifyPayloadSizes(ZipFile apk, List<Payload> files) throws IOException {
@@ -531,24 +526,6 @@ public enum RuntimeModule {
         if (!name.matches("classes(?:[2-9]|1[0-6])?\\.dex") || !files.add(name) || entry.getSize() < 112 || entry.getSize() > 64 * 1024 * 1024) throw new IOException("Invalid runtime DEX");
         try (DataInputStream input = new DataInputStream(apk.getInputStream(entry))) {
             if (input.readInt() != 0x6465780a) throw new IOException("Invalid runtime DEX header");
-        }
-    }
-
-    private static String readHostCppSha256(JSONObject libraries) throws IOException, JSONException {
-        if (libraries.length() != 1 || !libraries.has("libc++_shared.so")) throw new IOException("Invalid MPV host libraries");
-        String expected = libraries.getString("libc++_shared.so");
-        if (!expected.matches("[0-9a-f]{64}")) throw new IOException("Invalid MPV host library digest");
-        return expected;
-    }
-
-    private static void verifyHostLibrary(Metadata metadata) throws IOException {
-        if (metadata.hostCppSha256 == null) return;
-        try (ZipFile host = new ZipFile(Runtime.context().getApplicationInfo().sourceDir)) {
-            ZipEntry entry = host.getEntry("lib/" + metadata.abi + "/libc++_shared.so");
-            if (entry == null) throw new IOException("MPV requires host library libc++_shared.so");
-            try (InputStream input = host.getInputStream(entry)) {
-                if (!metadata.hostCppSha256.equals(hash(input))) throw new IOException("Incompatible MPV host library libc++_shared.so");
-            }
         }
     }
 
@@ -756,7 +733,6 @@ public enum RuntimeModule {
         if (this == NODEJS) return new String[]{"libnode.so", "libnodebridge.so"};
         if (this == PYTHON) return new String[]{"libcrypto_python.so", "libssl_python.so", "libsqlite3_python.so", "libcrypto_chaquopy.so", "libssl_chaquopy.so", "libsqlite3_chaquopy.so", "libpython3.10.so", "libpython3.so", "libchaquopy_java.so"};
         if (this == THUNDER) return new String[]{"libxl_stat.so", "libxl_thunder_sdk.so"};
-        if (this == MPV) return new String[]{"libmpv.so", "libplayer.so"};
         if (this == SILERO) return new String[]{"libonnxruntime.so", "libonnxruntime4j_jni.so"};
         return new String[]{library};
     }
@@ -770,7 +746,7 @@ public enum RuntimeModule {
     private record Payload(String path, String sha256, long size) {
     }
 
-    private record Metadata(PackageInfo info, String abi, String digest, List<Payload> files, String hostCppSha256) {
+    private record Metadata(PackageInfo info, String abi, String digest, List<Payload> files) {
     }
 
     private static class External {

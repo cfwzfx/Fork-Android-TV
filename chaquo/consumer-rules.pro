@@ -4,6 +4,10 @@
 -keep class kotlin.reflect.KAnnotatedElement { *; }
 -dontwarn org.jetbrains.annotations.NotNull
 
+-keep class com.fongmi.chaquo.RuntimeEntry {
+    public <init>();
+}
+
 -keepclassmembers class com.fongmi.chaquo.Platform {
     public android.content.Context getApplication();
 }

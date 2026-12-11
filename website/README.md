@@ -59,7 +59,7 @@ npm start
 - `public/`：SVG Logo、品牌預覽圖及 `.nojekyll`。
 - `../.github/workflows/pages.yml`：儲存庫根目錄的 GitHub Pages 建置與發布。
 - `app/local/page.tsx`、`app/local-api.ts`：由舊 `docs/LOCAL.md` 整合、核對原始碼後的本地 HTTP API 文件與範例。
-- `app/commands/page.tsx`、`app/playback-commands.ts`：Exo 與 mpv 的播放指令、按鈕設定與範例。Exo 的語法、數值範圍與限制依 `ExoCommand` 核對，mpv 依原生規則。
+- `app/commands/page.tsx`、`app/playback-commands.ts`：ExoPlayer 的播放指令、按鈕設定與範例。語法、數值範圍與限制依 `ExoCommand` 核對。
 - `app/translation/page.tsx`：自訂字幕與音軌翻譯的配置、App 設定、HTTP／WebSocket 接法及 Qwen 範例。
 - `app/danmaku/page.tsx`：點播彈幕搜尋接口的配置、GET／POST 請求、JSON 回應與彈幕檔範例。
 

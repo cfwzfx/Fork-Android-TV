@@ -1,7 +1,5 @@
 package com.fongmi.android.tv.player.engine;
 
-import android.net.Uri;
-
 import androidx.annotation.Nullable;
 import androidx.media3.common.C;
 import androidx.media3.common.DecoderMode;
@@ -11,18 +9,12 @@ import androidx.media3.common.MediaItem;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.common.TrackSelectionOverride;
-import androidx.media3.common.text.CueGroup;
 import androidx.media3.common.text.SubtitleContent;
 import androidx.media3.common.text.SubtitleOffsets;
 import androidx.media3.common.text.SubtitleSelectionState;
-import androidx.media3.common.util.Consumer;
-import androidx.media3.common.util.NullableType;
-import androidx.media3.exoplayer.text.SubtitleTrackInfo;
 import androidx.media3.ui.PlayerView;
 
-import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.bean.Sub;
-import com.fongmi.android.tv.player.audio.AudioSubtitleTranslation;
 import com.fongmi.android.tv.player.effect.PlayerEffect;
 import com.fongmi.android.tv.player.media.PlaySpec;
 import com.google.gson.JsonObject;
@@ -56,15 +48,6 @@ public interface PlayerEngine {
     int getAudioChannelCount();
 
     default void setAudioOutputListener(@Nullable Runnable listener) {
-    }
-
-    @Nullable
-    default AudioSubtitleTranslation getAudioSubtitleTranslation() {
-        return null;
-    }
-
-    default int getAudioSubtitleTranslationError() {
-        return R.string.audio_translation_pcm;
     }
 
     void release();
@@ -107,6 +90,10 @@ public interface PlayerEngine {
         return C.TIME_UNSET;
     }
 
+    default boolean preload(PlaySpec spec, long startPositionMs) {
+        return preload(spec, startPositionMs, () -> {});
+    }
+
     default boolean preload(PlaySpec spec, long startPositionMs, Runnable onError) {
         return false;
     }
@@ -134,9 +121,6 @@ public interface PlayerEngine {
     default void applySubtitleStyle() {
     }
 
-    default void setSubtitleOutputVisibility(boolean primaryVisible, boolean secondaryVisible) {
-    }
-
     default SubtitleSelectionState getSubtitleSelectionState() {
         return SubtitleSelectionState.EMPTY;
     }
@@ -159,49 +143,24 @@ public interface PlayerEngine {
         return false;
     }
 
-    SubtitleOffsets getSubtitleOffsets();
+    default SubtitleOffsets getSubtitleOffsets() {
+        long offset = getPlayer().isCommandAvailable(Player.COMMAND_GET_TEXT_OFFSET) ? getPlayer().getTextOffsetMs() : 0;
+        return new SubtitleOffsets(offset, offset);
+    }
 
-    void setSubtitleOffsets(SubtitleOffsets offsets);
+    default void setSubtitleOffsets(SubtitleOffsets offsets) {
+    }
 
-    boolean supportsSubtitleOffsets();
+    default boolean supportsSubtitleOffsets() {
+        return false;
+    }
 
     void setSecondarySubtitleSelection(@Nullable TrackSelectionOverride selection);
 
     void restoreSecondarySubtitleSelection(@Nullable TrackSelectionOverride selection);
 
-    @Nullable
-    default SubtitleTrackInfo getSubtitleTrackInfo(TrackSelectionOverride selection) {
-        return null;
-    }
-
-    default SubtitleTrackInfo.LiveOutput getSubtitleLiveOutput(TrackSelectionOverride selection) {
-        return SubtitleTrackInfo.LiveOutput.NONE;
-    }
-
-    Runnable observeSubtitleText(TrackSelectionOverride selection, Consumer<String> listener);
-
-    Runnable observeBitmapSubtitleOutput(TrackSelectionOverride selection, Consumer<CueGroup> listener);
-
-    @Nullable
-    default Uri getExternalSubtitleUri(TrackSelectionOverride selection) {
-        return null;
-    }
-
-    default boolean canAddTranslatedSubtitle() {
+    default boolean addSubtitle(Sub sub) {
         return false;
-    }
-
-    boolean addTranslatedSubtitle(MediaItem.SubtitleConfiguration subtitle, Consumer<@NullableType TrackSelectionOverride> onCompleted);
-
-    SubtitleAddition addSubtitle(Sub sub, Consumer<Boolean> onCompleted);
-
-    enum SubtitleAddition {
-        SUBMITTED,
-        MEDIA_ITEM_CONFIGURATION,
-        REJECTED
-    }
-
-    default void cancelPendingSubtitleSelection() {
     }
 
     String getErrorMessage(PlaybackException e);
@@ -215,7 +174,6 @@ public interface PlayerEngine {
     }
 
     enum Type {
-        EXO,
-        MPV
+        EXO
     }
 }

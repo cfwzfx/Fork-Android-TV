@@ -112,13 +112,17 @@ androidComponents.onVariants(androidComponents.selector().withBuildType('release
     variant.proguardFiles.add(dictionary.flatMap { it.outputDirectory.file('dictionary.pro') })
 }
 
-AbiApkPackaging.configure(project, SingleArtifact.APK.INSTANCE)
+def playerAarDir = rootProject.file(providers.gradleProperty('tvPlayerAarDir').getOrElse('app/libs'))
+AbiApkPackaging.configure(project, SingleArtifact.APK.INSTANCE, playerAarDir)
 
 dependencies {
-    implementation fileTree(dir: "libs", include: ["*.aar"])
+    implementation fileTree(dir: 'libs', include: ['*.aar'], exclude: ['lib-*.aar'])
+    implementation fileTree(dir: playerAarDir, include: ['lib-*.aar'], exclude: ['lib-mpvplayer-*.aar'])
     implementation project(':catvod')
+    implementation(project(':chaquo')) {
+        exclude group: 'org.jetbrains', module: 'annotations-java5'
+    }
     implementation project(':quickjs')
-    implementation project(':thunder')
     runtimeOnly files(rootProject.file('quickjs/libs/runtime-release.aar'))
     implementation libs.appcompat
     implementation libs.concurrent.futures

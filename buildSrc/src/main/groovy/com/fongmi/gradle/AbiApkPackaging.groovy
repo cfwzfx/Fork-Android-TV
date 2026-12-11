@@ -26,16 +26,41 @@ class AbiApkPackaging {
         return !(module in ['python', 'nodejs', 'thunder', 'ocr', 'silero'])
     }
 
-    static void configure(Project project, Object apkArtifact) {
+    static void configure(Project project, Object apkArtifact, File playerAarDir) {
         rejectRetiredModes(project)
         def components = project.extensions.getByName('androidComponents')
+        def python = configureBundledPython(project)
         configureDebugResourceCacheKey(project, components)
         components.onVariants(components.selector().all()) { variant ->
             def device = variant.productFlavors.find { it.first == 'device' }?.second
             if (!device) throw new GradleException("Missing device flavor for ${variant.name}")
             def abis = configureOutputs(variant, device)
-            configureNativeLibraries(project, variant, abis)
+            configureNativeLibraries(project, variant, abis, playerAarDir)
+            variant.sources.jniLibs.addGeneratedSourceDirectory(python, { it.jniDirectory })
+            variant.sources.assets.addGeneratedSourceDirectory(python, { it.assetsDirectory })
             if (variant.buildType == 'release') configureReleaseExport(project, variant, device, apkArtifact)
+        }
+    }
+
+    private static def configureBundledPython(Project project) {
+        def sources = ABI_FLAVORS.collectEntries { name, abi ->
+            def configuration = project.configurations.create("bundledPython${name.capitalize()}") {
+                canBeConsumed = false
+                transitive = false
+            }
+            project.dependencies.add(configuration.name, "com.fongmi.runtime:runtime-python:${PrepareBundledPythonTask.VERSION}:${abi}@apk")
+            [(name): project.layout.file(configuration.elements.map { it.first().asFile })]
+        }
+        def appAssets = project.tasks.register('packageBundledPythonAppAssets', PythonAppAssetsTask) { task ->
+            task.from(project.rootProject.layout.projectDirectory.dir('chaquo/src/main/python'))
+            task.assetsDirectory.set(project.layout.buildDirectory.dir('generated/bundled-python/helpers'))
+        }
+        return project.tasks.register('prepareBundledPython', PrepareBundledPythonTask) { task ->
+            task.arm32Apk.set(sources.arm32)
+            task.arm64Apk.set(sources.arm64)
+            task.appArchive.set(appAssets.flatMap { it.archiveFile })
+            task.jniDirectory.set(project.layout.buildDirectory.dir('generated/bundled-python/jni'))
+            task.assetsDirectory.set(project.layout.buildDirectory.dir('generated/bundled-python/assets'))
         }
     }
 
@@ -50,12 +75,11 @@ class AbiApkPackaging {
         return abi
     }
 
-    private static void configureNativeLibraries(Project project, def variant, List<String> abis) {
-        variant.packaging.jniLibs.excludes.addAll((MPV_LIBRARIES + [RUNTIME_PROFILES.nodejs.library]).collect { "**/${it}".toString() })
+    private static void configureNativeLibraries(Project project, def variant, List<String> abis, File playerAarDir) {
+        variant.packaging.jniLibs.excludes.addAll((THUNDER_LIBRARIES + MPV_LIBRARIES + [RUNTIME_PROFILES.nodejs.library]).collect { "**/${it}".toString() })
         variant.packaging.jniLibs.keepDebugSymbols.add('**/libc++_shared.so')
-        def validation = project.tasks.register("verify${variant.name.capitalize()}MpvNative", VerifyMpvNativeTask) { task ->
-            task.mpvArchive.set(project.layout.projectDirectory.file('libs/lib-mpvplayer-release.aar'))
-            task.ffmpegArchive.set(project.layout.projectDirectory.file('libs/lib-decoder-ffmpeg-release.aar'))
+        def validation = project.tasks.register("verify${variant.name.capitalize()}ExoNative", VerifyExoNativeTask) { task ->
+            task.ffmpegArchive.fileValue(new File(playerAarDir, 'lib-decoder-ffmpeg-release.aar'))
             task.abis.set(abis)
         }
         project.tasks.matching { it.name == "merge${variant.name.capitalize()}NativeLibs" }.configureEach { it.dependsOn(validation) }

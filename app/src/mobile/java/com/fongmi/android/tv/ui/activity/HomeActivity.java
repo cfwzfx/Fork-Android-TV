@@ -44,7 +44,6 @@ import com.fongmi.android.tv.service.PlaybackServiceConnection;
 import com.fongmi.android.tv.ui.base.BaseActivity;
 import com.fongmi.android.tv.ui.custom.FragmentStateManager;
 import com.fongmi.android.tv.ui.fragment.ModuleFragment;
-import com.fongmi.android.tv.ui.fragment.TranslationServicesFragment;
 import com.fongmi.android.tv.ui.fragment.SettingDanmakuFragment;
 import com.fongmi.android.tv.ui.fragment.SettingFragment;
 import com.fongmi.android.tv.ui.fragment.SettingOutputFragment;
@@ -168,7 +167,6 @@ public class HomeActivity extends BaseActivity implements NavigationBarView.OnIt
             case 4 -> SettingPreloadFragment.newInstance();
             case 5 -> SettingOutputFragment.newInstance();
             case 6 -> ModuleFragment.newInstance();
-            case 7 -> TranslationServicesFragment.newInstance();
             case 8 -> new SubtitleServicesFragment();
             default -> null;
         };
@@ -243,10 +241,6 @@ public class HomeActivity extends BaseActivity implements NavigationBarView.OnIt
     public void change(int position) {
         if (position < 2) mBinding.navigation.setSelectedItemId(position == 0 ? R.id.vod : R.id.setting);
         else mManager.change(position);
-    }
-
-    public void showTranslationServices() {
-        change(7);
     }
 
     public void showSubtitleServices() {

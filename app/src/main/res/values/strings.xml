@@ -30,7 +30,6 @@
     <string name="play_op">OP</string>
     <string name="play_ed">ED</string>
     <string name="play_exo">EXO</string>
-    <string name="play_mpv">MPV</string>
     <string name="play_other">Other</string>
     <string name="play_next">Next</string>
     <string name="play_prev">Prev</string>
@@ -287,7 +286,6 @@
     <string name="module_bdj">BD-J</string>
     <string name="module_ocr" translatable="false">OCR</string>
     <string name="module_thunder" translatable="false">Thunder</string>
-    <string name="module_description_mpv">An optional playback engine with support for custom settings via mpv.conf and Lua scripts.</string>
     <string name="module_description_ocr">Recognizes text in images, including subtitles for translation and text CAPTCHAs.</string>
     <string name="module_description_bdj">Opens interactive BD-J menus on Blu-ray ISO images.</string>
     <string name="module_description_python">Runs Python-based sources.</string>
@@ -360,18 +358,12 @@
     <string name="player_preload_size">Preload size</string>
     <string name="player_preload_time">Preload time</string>
     <string name="player_preload_time_value">%1$d seconds</string>
-    <string name="player_mpv_conf">mpv.conf</string>
-    <string name="player_mpv_gpu_next">gpu-next</string>
-    <string name="player_mpv_vulkan">Vulkan</string>
     <string name="player_motion_restart">Applies the next time you open a video</string>
     <string name="player_motion">Frame interpolation</string>
     <string name="player_motion_unavailable">Unavailable</string>
     <string name="player_motion_fps">%1$d fps</string>
     <string name="player_motion_capped">Target: %1$.2f fps (display limit)</string>
     <string name="player_motion_failed">Unable to change interpolation</string>
-    <string name="player_mpv_conf_import_success">Loaded mpv.conf. Tap OK to save.</string>
-    <string name="player_mpv_conf_import_failed">Unable to import mpv.conf</string>
-    <string name="player_mpv_conf_save_failed">Unable to save mpv.conf</string>
     <string name="player_ua">User-Agent</string>
 
     <!-- Danmaku -->
@@ -463,7 +455,6 @@
 
     <string-array name="select_engine">
         <item>EXO</item>
-        <item>MPV</item>
     </string-array>
 
     <string-array name="select_motion">
@@ -550,48 +541,26 @@
     <string name="dialog_action_load_danmaku">Load danmaku</string>
     <string name="dialog_action_search_settings">Search settings</string>
 
-    <string name="mpv_script_buttons">Scripts</string>
     <string name="exo_command_buttons">Commands</string>
     <string name="exo_command">Playback command (e.g. seek +90)</string>
     <string name="exo_command_error">Command operation failed</string>
     <string name="exo_command_unavailable">Command unavailable for this playback.</string>
     <string name="exo_command_unsupported">Unsupported Exo command. Available: seek, pause, speed, volume, sub-delay, audio-delay, loop-file, chapter, video-scale-x, video-scale-y, video-aspect-override.</string>
-    <string name="mpv_script_tab_buttons">Buttons</string>
-    <string name="mpv_script_tab_automatic">Startup</string>
-    <string name="mpv_script_add">Add</string>
-    <string name="mpv_script_add_button">Add button</string>
-    <string name="mpv_script_empty">No buttons yet.</string>
-    <string name="mpv_script_auto_empty">No startup Lua scripts imported.</string>
-    <string name="mpv_script_import">Import Lua</string>
-    <string name="mpv_script_delete">Delete</string>
-    <string name="mpv_script_rename">Rename</string>
-    <string name="mpv_script_replace">Replace Lua</string>
-    <string name="mpv_script_title">Name</string>
-    <string name="mpv_script_enable">Enable</string>
-    <string name="mpv_script_disable">Disable</string>
-    <string name="mpv_script_enabled">Enabled</string>
-    <string name="mpv_script_disabled">Disabled</string>
-    <string name="mpv_script_error">MPV operation failed</string>
-    <string name="mpv_script_timeout">No response; queued actions cancelled.</string>
-    <string name="mpv_script_unavailable">Start MPV playback first.</string>
-    <string name="mpv_script_add_command">Add command button</string>
-    <string name="mpv_script_edit_command">Edit command</string>
-    <string name="mpv_script_command">MPV command</string>
-    <string name="mpv_script_command_detail">Enter a name and command.</string>
-    <string name="mpv_script_import_detail">Create a playback button from a Lua file.</string>
-    <string name="mpv_script_action">Script action</string>
-    <string name="mpv_script_status">Execution status</string>
-    <string name="mpv_script_no_status">No execution status.</string>
-    <string name="mpv_script_running">Running</string>
-    <string name="mpv_script_done">Execution completed</string>
-    <string name="mpv_script_failed">Execution failed</string>
-    <string name="mpv_script_hide">Hide button</string>
-    <string name="mpv_script_show">Show button</string>
-    <string name="mpv_script_hidden">Hidden</string>
-    <string name="mpv_script_move_earlier">Move earlier</string>
-    <string name="mpv_script_move_later">Move later</string>
-    <string name="mpv_script_loading">Loading</string>
-    <string name="mpv_script_loaded">Loaded</string>
+    <string name="playback_command_add">Add</string>
+    <string name="playback_command_empty">No buttons yet.</string>
+    <string name="playback_command_delete">Delete</string>
+    <string name="playback_command_title">Name</string>
+    <string name="playback_command_enable">Enable</string>
+    <string name="playback_command_disable">Disable</string>
+    <string name="playback_command_enabled">Enabled</string>
+    <string name="playback_command_disabled">Disabled</string>
+    <string name="playback_command_add_command">Add command button</string>
+    <string name="playback_command_edit_command">Edit command</string>
+    <string name="playback_command_hide">Hide button</string>
+    <string name="playback_command_show">Show button</string>
+    <string name="playback_command_hidden">Hidden</string>
+    <string name="playback_command_move_earlier">Move earlier</string>
+    <string name="playback_command_move_later">Move later</string>
 
     <string name="speed_value_05" translatable="false">0.5</string>
     <string name="speed_value_08" translatable="false">0.8</string>
@@ -621,7 +590,6 @@
     <string name="device_cast_title">Cast to a device</string>
     <string name="device_sync_history_title">Sync history</string>
     <string name="device_sync_keep_title">Sync favorites</string>
-    <string name="error_mpv_runtime">MPV is unavailable. Using ExoPlayer: %1$s</string>
     <string name="transfer_paused">Paused</string>
     <string name="transfer_resume">Continue</string>
 

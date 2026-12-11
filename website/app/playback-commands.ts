@@ -77,7 +77,7 @@ export const playbackCommandGroups: readonly CommandGroup[] = [
   {
     id: "playback",
     title: "播放與循環",
-    support: "Exo、mpv",
+    support: "ExoPlayer",
     description: "播放、暫停、倍速與循環播放。",
     properties: ["pause", "speed", "loop-file"],
     commands: [
@@ -96,7 +96,7 @@ export const playbackCommandGroups: readonly CommandGroup[] = [
   {
     id: "audio",
     title: "音量與同步",
-    support: "Exo、mpv",
+    support: "ExoPlayer",
     description: "調整播放器音量與聲音同步。",
     properties: ["volume", "audio-delay"],
     commands: [
@@ -111,7 +111,7 @@ export const playbackCommandGroups: readonly CommandGroup[] = [
   {
     id: "track-selection",
     title: "音軌切換",
-    support: "Exo、mpv",
+    support: "ExoPlayer",
     description: "切換音軌、關閉音訊或恢復自動選軌。",
     properties: [],
     commands: [
@@ -132,7 +132,7 @@ export const playbackCommandGroups: readonly CommandGroup[] = [
   {
     id: "subtitles",
     title: "字幕調整",
-    support: "Exo、mpv",
+    support: "ExoPlayer",
     description: "調整主字幕的時間，副字幕不變。",
     properties: ["sub-delay"],
     commands: [
@@ -146,7 +146,7 @@ export const playbackCommandGroups: readonly CommandGroup[] = [
   {
     id: "seek",
     title: "跳轉與章節",
-    support: "Exo、mpv",
+    support: "ExoPlayer",
     description: "跳到指定時間、影片比例或章節。",
     properties: ["chapter"],
     commands: [
@@ -166,7 +166,7 @@ export const playbackCommandGroups: readonly CommandGroup[] = [
   {
     id: "video",
     title: "畫面調整",
-    support: "Exo、mpv",
+    support: "ExoPlayer",
     description: "調整影片寬高與比例。",
     properties: ["video-scale-x", "video-scale-y", "video-aspect-override"],
     commands: [

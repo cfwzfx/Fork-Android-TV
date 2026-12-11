@@ -140,7 +140,7 @@ export const localRemoteFields: Field[] = [
   {
     name: "engine",
     type: "string",
-    description: "目前播放引擎，ExoPlayer 或 mpv。",
+    description: "目前的播放引擎為 ExoPlayer。",
   },
   {
     name: "video",

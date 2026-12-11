@@ -1,0 +1,6 @@
+<resources>
+
+    <integer name="playback_action_spacing">0</integer>
+    <integer name="playback_command_item_spacing">16</integer>
+
+</resources>

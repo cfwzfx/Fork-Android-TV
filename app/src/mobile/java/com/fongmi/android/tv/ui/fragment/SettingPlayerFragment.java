@@ -12,13 +12,11 @@ import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.databinding.FragmentSettingPlayerBinding;
 import com.fongmi.android.tv.impl.BufferListener;
 import com.fongmi.android.tv.impl.UaListener;
-import com.fongmi.android.tv.player.mpv.MpvUtil;
 import com.fongmi.android.tv.setting.PlayerSetting;
 import com.fongmi.android.tv.setting.Setting;
 import com.fongmi.android.tv.ui.activity.HomeActivity;
 import com.fongmi.android.tv.ui.base.BaseFragment;
 import com.fongmi.android.tv.ui.dialog.BufferDialog;
-import com.fongmi.android.tv.ui.dialog.MpvConfDialog;
 import com.fongmi.android.tv.ui.dialog.UaDialog;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -27,7 +25,6 @@ public class SettingPlayerFragment extends BaseFragment implements UaListener, B
 
     private FragmentSettingPlayerBinding mBinding;
     private String[] background;
-    private String[] engine;
 
     public static SettingPlayerFragment newInstance() {
         return new SettingPlayerFragment();
@@ -40,8 +37,6 @@ public class SettingPlayerFragment extends BaseFragment implements UaListener, B
 
     @Override
     protected void initView() {
-        setVisible();
-        updateEngine();
         mBinding.adblockText.setText(Setting.getSwitch(Setting.isAdblock()));
         mBinding.bufferText.setText(String.valueOf(PlayerSetting.getBuffer()));
         mBinding.backgroundText.setText((background = ResUtil.getStringArray(R.array.select_background))[PlayerSetting.getBackground()]);
@@ -49,40 +44,14 @@ public class SettingPlayerFragment extends BaseFragment implements UaListener, B
 
     @Override
     protected void initEvent() {
-        mBinding.engine.setOnClickListener(this::setEngine);
         mBinding.output.setOnClickListener(this::onOutput);
         mBinding.adblock.setOnClickListener(this::setAdblock);
-        mBinding.mpvConf.setOnClickListener(this::onMpvConf);
         mBinding.background.setOnClickListener(this::onBackground);
         mBinding.buffer.setOnClickListener(this::onBuffer);
         mBinding.preload.setOnClickListener(this::onPreload);
         mBinding.danmaku.setOnClickListener(this::onDanmaku);
         mBinding.subtitleServices.setOnClickListener(this::onSubtitleServices);
-        mBinding.translationService.setOnClickListener(this::onTranslationService);
         mBinding.ua.setOnClickListener(this::onUa);
-    }
-
-    private void setVisible() {
-        boolean exo = PlayerSetting.isExo();
-        mBinding.mpvConf.setVisibility(exo ? View.GONE : View.VISIBLE);
-        mBinding.buffer.setVisibility(exo ? View.VISIBLE : View.GONE);
-    }
-
-    private void setEngine(View view) {
-        int index = (PlayerSetting.getEngine() + 1) % PlayerSetting.getEngineCount();
-        if (index == PlayerSetting.ENGINE_MPV && !MpvUtil.checkInstalled()) return;
-        PlayerSetting.putEngine(index);
-        updateEngine();
-        setVisible();
-    }
-
-    private void onMpvConf(View view) {
-        MpvConfDialog.show(this);
-    }
-
-    private void updateEngine() {
-        engine = ResUtil.getStringArray(R.array.select_engine);
-        mBinding.engineText.setText(engine[PlayerSetting.getEngine()]);
     }
 
     private void onBuffer(View view) {
@@ -122,10 +91,6 @@ public class SettingPlayerFragment extends BaseFragment implements UaListener, B
 
     private void onSubtitleServices(View view) {
         ((HomeActivity) requireActivity()).showSubtitleServices();
-    }
-
-    private void onTranslationService(View view) {
-        ((HomeActivity) requireActivity()).showTranslationServices();
     }
 
     private void onUa(View view) {

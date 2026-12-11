@@ -297,7 +297,7 @@ public class SubtitleSetting {
         subtitleView.setApplyEmbeddedFontSizes(true);
         subtitleView.setBitmapSubtitleBrightness(getBitmapBrightness());
         subtitleView.setBottomPaddingFraction(DEFAULT_BOTTOM_PADDING);
-        subtitleView.setTextSizeScale(getAppliedScale(), (float) DEFAULT_TEXT_SIZE_FRACTION);
+        subtitleView.setTextSizeScale(getAppliedScale());
         subtitleView.setBottomPosition(getBottomPosition(false));
     }
 

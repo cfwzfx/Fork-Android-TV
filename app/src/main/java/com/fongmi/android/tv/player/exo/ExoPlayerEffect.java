@@ -3,30 +3,32 @@ package com.fongmi.android.tv.player.exo;
 import androidx.media3.common.Format;
 import androidx.media3.common.audio.AudioEffectParameters;
 import androidx.media3.common.audio.AudioProcessor;
-import androidx.media3.effect.VideoAdjustmentController;
 import androidx.media3.exoplayer.ExoPlayer;
-import androidx.media3.exoplayer.audio.ExoAudioEffectController;
 
-import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.player.effect.PlayerEffect;
 import com.fongmi.android.tv.player.effect.audio.AudioEffectBands;
 import com.fongmi.android.tv.player.effect.audio.AudioEffectConfig;
+import com.fongmi.android.tv.player.effect.audio.ExoAudioEffectController;
+import com.fongmi.android.tv.player.effect.video.ExoVideoEffectController;
 import com.fongmi.android.tv.player.effect.video.VideoEffectProfile;
 import com.fongmi.android.tv.setting.VideoSetting;
+
+import java.util.List;
 
 public final class ExoPlayerEffect implements PlayerEffect {
 
     private final ExoAudioEffectController audioEffectController;
+    private final ExoVideoEffectController videoEffectController;
 
     private boolean previewVideoEffect;
     private boolean previewAudioEffect;
     private boolean audioEffectFailed;
     private ExoPlayer player;
-    private VideoAdjustmentController videoAdjustmentController;
 
     public ExoPlayerEffect() {
-        this.audioEffectController = new ExoAudioEffectController(App.get());
+        this.audioEffectController = new ExoAudioEffectController();
+        this.videoEffectController = new ExoVideoEffectController();
     }
 
     public AudioProcessor getAudioProcessor() {
@@ -35,7 +37,7 @@ public final class ExoPlayerEffect implements PlayerEffect {
 
     public void setPlayer(ExoPlayer player) {
         this.player = player;
-        this.videoAdjustmentController = new VideoAdjustmentController(player::setVideoEffects);
+        player.setVideoEffects(List.of());
     }
 
     public void release() {
@@ -59,8 +61,8 @@ public final class ExoPlayerEffect implements PlayerEffect {
 
     @Override
     public void applyVideoEffect() {
-        if (supportsVideoEffect()) videoAdjustmentController.setAdjustment(getVideoProfile().toAdjustment(), player.getPlayWhenReady());
-        else videoAdjustmentController.clear();
+        if (supportsVideoEffect()) videoEffectController.apply(player, getVideoProfile());
+        else videoEffectController.clear(player);
     }
 
     @Override

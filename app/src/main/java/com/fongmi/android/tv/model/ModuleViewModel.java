@@ -24,7 +24,6 @@ import androidx.media3.exoplayer.offline.Downloader;
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.api.node.NodeRuntime;
-import com.fongmi.android.tv.player.mpv.MpvUtil;
 import com.fongmi.android.tv.utils.ApkCache;
 import com.fongmi.android.tv.utils.ModuleUtil;
 import com.fongmi.android.tv.utils.Notify;
@@ -170,7 +169,6 @@ public final class ModuleViewModel extends AndroidViewModel {
             case NODEJS -> R.drawable.ic_module_nodejs;
             case QUICKJS -> R.drawable.ic_module_quickjs;
             case THUNDER -> R.drawable.ic_module_thunder;
-            case MPV -> R.drawable.ic_module_mpv;
             case OCR -> R.drawable.ic_module_ocr;
             case SILERO -> R.drawable.ic_module_silero;
         };
@@ -188,7 +186,7 @@ public final class ModuleViewModel extends AndroidViewModel {
         return switch (health.phase()) {
             case UNKNOWN -> R.string.module_untested;
             case CHECKING -> R.string.module_testing;
-            case PASSED -> module == RuntimeModule.BDJ || module == RuntimeModule.MPV ? R.string.module_environment_ready : R.string.module_test_passed;
+            case PASSED -> module == RuntimeModule.BDJ ? R.string.module_environment_ready : R.string.module_test_passed;
             case FAILED -> R.string.module_test_failed;
         };
     }
@@ -212,13 +210,6 @@ public final class ModuleViewModel extends AndroidViewModel {
             result = new Health(HealthPhase.PASSED, null);
         } catch (Exception | LinkageError e) {
             result = signal.isCanceled() ? new Health(HealthPhase.UNKNOWN, null) : new Health(HealthPhase.FAILED, errorMessage(e));
-            if (module == RuntimeModule.MPV) {
-                try {
-                    installed = mergeInstalledStatus(getInstalledStatus(), runtime);
-                } catch (IOException | RuntimeException statusError) {
-                    if (!signal.isCanceled()) result = new Health(HealthPhase.FAILED, result.error() + "\n" + (statusError.getMessage() == null ? statusError.toString() : statusError.getMessage()));
-                }
-            }
         }
         Health checked = result;
         Status status = installed;
@@ -243,7 +234,6 @@ public final class ModuleViewModel extends AndroidViewModel {
             case NODEJS -> checkNodeRuntime(signal);
             case QUICKJS -> module.entry(QuickJsRuntime.class).check();
             case THUNDER -> module.entry(ThunderRuntime.class).check();
-            case MPV -> MpvUtil.loadRuntime();
             case OCR -> module.entry(OcrRuntime.class, module.requireRevision()).check();
             case SILERO -> module.entry(SileroRuntime.class, module.requireRevision()).check();
         }

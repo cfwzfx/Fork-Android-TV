@@ -12,7 +12,7 @@ import androidx.fragment.app.FragmentActivity;
 import androidx.fragment.app.FragmentManager;
 import androidx.viewbinding.ViewBinding;
 
-import com.fongmi.android.tv.databinding.DialogMpvScriptButtonBinding;
+import com.fongmi.android.tv.databinding.DialogPlaybackCommandBinding;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.fongmi.android.tv.utils.Util;
 
@@ -33,11 +33,11 @@ public final class PlaybackButtonsDialog {
     public static final class BottomSheet extends BaseBottomSheetDialog {
 
         private final PlaybackButtonsPanel panel = new PlaybackButtonsPanel(this);
-        private DialogMpvScriptButtonBinding binding;
+        private DialogPlaybackCommandBinding binding;
 
         @Override
         protected ViewBinding getBinding(@NonNull LayoutInflater inflater, @Nullable ViewGroup container) {
-            return binding = DialogMpvScriptButtonBinding.inflate(inflater, container, false);
+            return binding = DialogPlaybackCommandBinding.inflate(inflater, container, false);
         }
 
         @Override
@@ -49,18 +49,6 @@ public final class PlaybackButtonsDialog {
         public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
             super.onViewCreated(view, savedInstanceState);
             panel.bind(binding, savedInstanceState);
-        }
-
-        @Override
-        public void onStart() {
-            super.onStart();
-            panel.start();
-        }
-
-        @Override
-        public void onStop() {
-            panel.stop();
-            super.onStop();
         }
 
         @Override
@@ -80,11 +68,11 @@ public final class PlaybackButtonsDialog {
     public static final class SideSheet extends BaseSideSheetDialog {
 
         private final PlaybackButtonsPanel panel = new PlaybackButtonsPanel(this);
-        private DialogMpvScriptButtonBinding binding;
+        private DialogPlaybackCommandBinding binding;
 
         @Override
         protected ViewBinding getBinding(@NonNull LayoutInflater inflater, @Nullable ViewGroup container) {
-            return binding = DialogMpvScriptButtonBinding.inflate(inflater, container, false);
+            return binding = DialogPlaybackCommandBinding.inflate(inflater, container, false);
         }
 
         @Override
@@ -96,18 +84,6 @@ public final class PlaybackButtonsDialog {
         public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
             super.onViewCreated(view, savedInstanceState);
             panel.bind(binding, savedInstanceState);
-        }
-
-        @Override
-        public void onStart() {
-            super.onStart();
-            panel.start();
-        }
-
-        @Override
-        public void onStop() {
-            panel.stop();
-            super.onStop();
         }
 
         @Override

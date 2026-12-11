@@ -1,10 +1,16 @@
 package com.fongmi.android.tv.player;
 
 import androidx.annotation.NonNull;
+import androidx.media3.common.C;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.Player;
+import androidx.media3.common.SimpleBasePlayer.MediaItemData;
+import androidx.media3.common.SimpleBasePlayer.PositionSupplier;
 import androidx.media3.common.SimpleBasePlayer.State;
-import androidx.media3.common.TimeshiftTimeline;
+import androidx.media3.common.Timeline;
 import androidx.media3.common.util.Clock;
 import androidx.media3.common.util.HandlerWrapper;
+import androidx.media3.common.util.Util;
 
 import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.bean.Timeshift;
@@ -15,6 +21,7 @@ import com.google.common.util.concurrent.ListenableFuture;
 import com.google.common.util.concurrent.SettableFuture;
 
 import java.io.IOException;
+import java.util.List;
 
 import okhttp3.Call;
 import okhttp3.Callback;
@@ -28,10 +35,16 @@ public final class TimeshiftPlayback {
     private final Clock clock;
     private final HandlerWrapper handler;
     private final Runnable update = this::updateWindow;
-    private final TimeshiftTimeline timeline;
+    private final Timeline.Window sourceWindow = new Timeline.Window();
     private Timeshift config;
+    private MediaItem mediaItem;
+    private Object uid;
     private Call call;
     private SettableFuture<Void> pending;
+    private long start;
+    private long end;
+    private long epochOffset = C.TIME_UNSET;
+    private boolean replaying;
 
     TimeshiftPlayback(PlayerManager owner) {
         this(owner, OkHttp.client(), Clock.DEFAULT);
@@ -41,7 +54,6 @@ public final class TimeshiftPlayback {
         this.owner = owner;
         this.requests = requests;
         this.clock = clock;
-        this.timeline = new TimeshiftTimeline(clock);
         this.handler = clock.createHandler(owner.getPlayer().getApplicationLooper(), null);
     }
 
@@ -50,7 +62,8 @@ public final class TimeshiftPlayback {
         Timeshift config = spec.getTimeshift();
         if (config == null || !config.isValid(clock.currentTimeMillis())) return;
         this.config = config;
-        timeline.start(MediaItemFactory.from(spec));
+        this.mediaItem = MediaItemFactory.from(spec);
+        this.uid = new Object();
         updateWindow();
     }
 
@@ -59,7 +72,10 @@ public final class TimeshiftPlayback {
         handler.removeCallbacks(update);
         boolean active = isActive();
         config = null;
-        timeline.clear();
+        mediaItem = null;
+        uid = null;
+        epochOffset = C.TIME_UNSET;
+        replaying = false;
         if (active) owner.onTimeshiftChanged();
     }
 
@@ -75,36 +91,68 @@ public final class TimeshiftPlayback {
     }
 
     public boolean isReplaying() {
-        return timeline.isReplaying();
+        return isActive() && replaying;
     }
 
     void onSourceRestart() {
-        timeline.onSourceRestart();
+        if (!replaying) epochOffset = C.TIME_UNSET;
     }
 
     private void updateWindow() {
         if (!isActive()) return;
-        long end = clock.currentTimeMillis();
-        timeline.updateWindow(config.getStart(end), end);
+        end = clock.currentTimeMillis();
+        start = config.getStart(end);
         owner.onTimeshiftChanged();
         handler.postDelayed(update, 1000);
     }
 
     long getDuration() {
-        return timeline.getDurationMs();
+        return end - start;
     }
 
     long getPosition() {
-        return timeline.getPositionMs(owner.getPlayer());
+        return position(owner.getPlayer().getCurrentPosition());
+    }
+
+    private long position(long position) {
+        Player player = owner.getPlayer();
+        Timeline timeline = player.getCurrentTimeline();
+        if (replaying && !timeline.isEmpty()) {
+            timeline.getWindow(player.getCurrentMediaItemIndex(), sourceWindow);
+            if (sourceWindow.windowStartTimeMs != C.TIME_UNSET) return clamp(sourceWindow.windowStartTimeMs + position - start);
+        }
+        if (epochOffset == C.TIME_UNSET) {
+            if (player.getPlaybackState() != Player.STATE_READY) return getDuration();
+            epochOffset = clock.currentTimeMillis() - player.getCurrentPosition();
+        }
+        return clamp(epochOffset + position - start);
+    }
+
+    private long clamp(long position) {
+        return Math.clamp(position, 0, getDuration());
     }
 
     public State getState(State state) {
-        return timeline.projectState(owner.getPlayer(), state);
+        if (!isActive()) return state;
+        List<MediaItemData> playlist = state.getPlaylist();
+        if (playlist.size() != 1) return state;
+        State.Builder result = state.buildUpon().setPlaylist(List.of(buildItem(playlist.get(0)))).setCurrentMediaItemIndex(0)
+                .setAvailableCommands(state.availableCommands.buildUpon().addAll(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM, Player.COMMAND_SEEK_TO_DEFAULT_POSITION, Player.COMMAND_SEEK_BACK, Player.COMMAND_SEEK_FORWARD).build())
+                .setContentPositionMs(getPosition()).setContentBufferedPositionMs(PositionSupplier.getConstant(position(owner.getPlayer().getBufferedPosition())));
+        if (state.hasPositionDiscontinuity) result.setPositionDiscontinuity(state.positionDiscontinuityReason, position(state.discontinuityPositionMs));
+        return result.build();
+    }
+
+    private MediaItemData buildItem(MediaItemData item) {
+        return item.buildUpon().setUid(uid).setMediaItem(mediaItem)
+                .setLiveConfiguration(MediaItem.LiveConfiguration.UNSET).setIsDynamic(true).setIsSeekable(true)
+                .setWindowStartTimeMs(start).setDefaultPositionUs(Util.msToUs(getDuration())).setDurationUs(Util.msToUs(getDuration()))
+                .setPositionInFirstPeriodUs(Util.msToUs(start)).setPeriods(List.of()).build();
     }
 
     public ListenableFuture<?> seekTo(long position) {
         cancel();
-        long time = timeline.getSeekTimeMs(position);
+        long time = position == C.TIME_UNSET || position >= getDuration() ? 0 : start + clamp(position);
         SettableFuture<Void> future = SettableFuture.create();
         pending = future;
         call = requests.newCall(new Request.Builder().url(config.getUrl(time)).build());
@@ -138,7 +186,8 @@ public final class TimeshiftPlayback {
         if (pending != future) return;
         call = null;
         pending = null;
-        timeline.onSourceResolved(time);
+        replaying = time != 0;
+        epochOffset = replaying ? time : C.TIME_UNSET;
         owner.applyTimeshift(result.getRealUrl(), result.getFormat(), result.getHeader());
         future.set(null);
     }

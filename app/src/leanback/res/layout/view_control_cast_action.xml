@@ -12,14 +12,8 @@
         android:orientation="horizontal">
 
         <com.google.android.material.textview.MaterialTextView
-            android:id="@+id/player"
-            style="@style/Control"
-            android:layout_marginEnd="8dp"
-            android:nextFocusLeft="@id/video"
-            android:text="@string/play_exo" />
-
-        <com.google.android.material.textview.MaterialTextView
             android:id="@+id/decoder"
+            android:nextFocusLeft="@id/video"
             style="@style/Control"
             android:layout_marginEnd="8dp"
             android:text="@string/decoder_action" />
@@ -60,7 +54,7 @@
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/video"
             style="@style/Control"
-            android:nextFocusRight="@id/player"
+            android:nextFocusRight="@id/decoder"
             android:tag="2"
             android:text="@string/play_track_video" />
 

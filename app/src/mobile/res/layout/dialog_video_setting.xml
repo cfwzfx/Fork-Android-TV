@@ -372,52 +372,6 @@
 
                 </FrameLayout>
 
-                <com.google.android.material.textview.MaterialTextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:paddingHorizontal="@dimen/playback_dialog_inset"
-                    android:paddingTop="8dp"
-                    android:paddingBottom="4dp"
-                    android:text="@string/player_dolby_vision_output"
-                    android:textAppearance="?attr/textAppearanceBodyLarge" />
-
-                <com.google.android.material.chip.ChipGroup
-                    android:id="@+id/dolbyVisionGroup"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:paddingHorizontal="@dimen/playback_dialog_inset"
-                    app:chipSpacingVertical="0dp"
-                    app:selectionRequired="true"
-                    app:singleSelection="true">
-
-                    <com.google.android.material.chip.Chip
-                        android:id="@+id/dolbyVisionAuto"
-                        style="@style/Widget.Material3.Chip.Filter"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content" />
-
-                    <com.google.android.material.chip.Chip
-                        android:id="@+id/dolbyVisionOn"
-                        style="@style/Widget.Material3.Chip.Filter"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content" />
-
-                    <com.google.android.material.chip.Chip
-                        android:id="@+id/dolbyVisionOff"
-                        style="@style/Widget.Material3.Chip.Filter"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content" />
-
-                </com.google.android.material.chip.ChipGroup>
-
-                <include
-                    android:id="@+id/motion"
-                    layout="@layout/view_motion_setting" />
-
-                <include
-                    android:id="@+id/mpvOutput"
-                    layout="@layout/view_mpv_video_output" />
-
             </androidx.appcompat.widget.LinearLayoutCompat>
 
         </androidx.appcompat.widget.LinearLayoutCompat>

@@ -86,7 +86,6 @@ public final class MediaItemFactory {
 
     private static List<MediaItem.SubtitleConfiguration> buildSubtitleConfigs(PlaySpec spec) {
         List<MediaItem.SubtitleConfiguration> configs = new ArrayList<>(getOriginalSubtitleConfigs(spec.getSubs()));
-        configs.addAll(spec.getTranslatedSubtitles());
         return configs;
     }
 

@@ -9,12 +9,10 @@ import androidx.media3.common.C;
 import androidx.media3.common.DecoderMode;
 
 import com.github.catvod.utils.Prefers;
-import com.github.catvod.utils.RuntimeModule;
 
 public class PlayerSetting {
 
     public static final int ENGINE_EXO = 0;
-    public static final int ENGINE_MPV = 1;
     public static final int MIN_SCALE = 0;
     public static final int MAX_SCALE = 2;
     private static final int MIN_SIZE = 0;
@@ -25,52 +23,34 @@ public class PlayerSetting {
     private static final int MAX_BACKGROUND = 2;
 
     public static int getEngine() {
-        return Math.clamp(Prefers.getInt("player_engine", ENGINE_EXO), ENGINE_EXO, getEngineCount() - 1);
-    }
-
-    public static int getEngineCount() {
-        return RuntimeModule.MPV.isInstalled() ? ENGINE_MPV + 1 : ENGINE_EXO + 1;
-    }
-
-    public static void putEngine(int engine) {
-        Prefers.put("player_engine", Math.clamp(engine, ENGINE_EXO, ENGINE_MPV));
-        if (isExo() && OutputSetting.isTunnel()) OutputSetting.putRender(OutputSetting.RENDER_SURFACE);
+        return ENGINE_EXO;
     }
 
     public static boolean isExo() {
         return getEngine() == ENGINE_EXO;
     }
 
-    public static boolean isMpv() {
-        return getEngine() == ENGINE_MPV;
-    }
-
     public static DecoderMode getDecoderMode(int engine, @C.TrackType int trackType) {
         String key = getDecoderModeKey(engine, trackType);
         if (key == null) return DecoderMode.AUTO;
         String value = Prefers.getString(key);
-        for (DecoderMode mode : DecoderMode.values()) if (mode.name().equals(value) && isDecoderModeSupported(engine, mode)) return mode;
+        for (DecoderMode mode : DecoderMode.values()) if (mode.name().equals(value)) return mode;
         return DecoderMode.AUTO;
     }
 
     public static void putDecoderMode(int engine, @C.TrackType int trackType, DecoderMode mode) {
         String key = getDecoderModeKey(engine, trackType);
-        if (key != null && isDecoderModeSupported(engine, mode)) Prefers.put(key, mode.name());
+        if (key != null) Prefers.put(key, mode.name());
     }
 
     @Nullable
     private static String getDecoderModeKey(int engine, @C.TrackType int trackType) {
-        if (engine == ENGINE_MPV) return trackType == C.TRACK_TYPE_VIDEO ? "decode_mpv_video_mode" : null;
         if (engine != ENGINE_EXO) return null;
         return switch (trackType) {
             case C.TRACK_TYPE_AUDIO -> "decode_exo_audio_mode";
             case C.TRACK_TYPE_VIDEO -> "decode_exo_video_mode";
             default -> null;
         };
-    }
-
-    private static boolean isDecoderModeSupported(int engine, DecoderMode mode) {
-        return engine != ENGINE_MPV || mode != DecoderMode.SOFTWARE;
     }
 
     public static boolean isDebug() {

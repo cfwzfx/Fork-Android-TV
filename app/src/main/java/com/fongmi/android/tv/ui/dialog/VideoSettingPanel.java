@@ -6,10 +6,7 @@ import android.view.View;
 import android.widget.CompoundButton;
 
 import androidx.annotation.Nullable;
-import androidx.media3.common.DolbyVisionOutputPolicy;
 import androidx.media3.common.Player;
-import androidx.media3.mpvplayer.MpvPlayer;
-import androidx.media3.mpvplayer.MpvPlayer.VideoOutputOption;
 
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.databinding.DialogVideoSettingBinding;
@@ -17,24 +14,16 @@ import com.fongmi.android.tv.databinding.ViewSettingSliderBinding;
 import com.fongmi.android.tv.player.PlayerManager;
 import com.fongmi.android.tv.player.effect.video.VideoEffectPreset;
 import com.fongmi.android.tv.player.effect.video.VideoEffectProfile;
-import com.fongmi.android.tv.player.mpv.MpvUtil;
 import com.fongmi.android.tv.setting.OutputSetting;
-import com.fongmi.android.tv.setting.PlayerSetting;
 import com.fongmi.android.tv.setting.VideoSetting;
-import com.fongmi.android.tv.utils.Notify;
-import com.fongmi.android.tv.utils.ResUtil;
 import com.fongmi.android.tv.utils.SliderUtil;
-import com.github.catvod.utils.Task;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.slider.Slider;
-import com.google.common.util.concurrent.Futures;
-import com.google.common.util.concurrent.MoreExecutors;
 
 import java.util.List;
 import java.util.Locale;
-import java.util.concurrent.CancellationException;
 import java.util.function.Consumer;
 
 final class VideoSettingPanel implements Player.Listener {
@@ -60,8 +49,6 @@ final class VideoSettingPanel implements Player.Listener {
     private final DialogVideoSettingBinding binding;
     private final PlayerManager player;
     @Nullable private final Player eventSource;
-    private final MotionSettingPanel motionPanel;
-    private final Runnable mpvMotionListener = this::updateMpvControls;
     private int currentTab;
     private boolean previewOriginal;
     private boolean effectsSupported;
@@ -72,14 +59,12 @@ final class VideoSettingPanel implements Player.Listener {
         this.binding = binding;
         this.player = player;
         this.eventSource = player.getVideoSettingEventSource();
-        this.motionPanel = new MotionSettingPanel(binding.motion, eventSource, player.getExoMotionController());
     }
 
     void bind() {
-        motionPanel.bind();
         updatePresetCheck();
         bindSliders();
-        bindAdvanced();
+        bindTunneling();
         SettingPanelViews.bindCompare(binding.compare, this::previewOriginal);
         bindReset();
         SettingPanelViews.bindPlaybackTabs(binding.tabGroup, getTabs(), this::showTab);
@@ -90,13 +75,8 @@ final class VideoSettingPanel implements Player.Listener {
     void release() {
         released = true;
         if (eventSource != null) eventSource.removeListener(this);
-        if (eventSource instanceof MpvPlayer mpv) mpv.removeMotionInterpolationListener(mpvMotionListener);
-        motionPanel.release();
         binding.tabGroup.clearOnButtonCheckedListeners();
         binding.tunnel.setOnCheckedChangeListener(null);
-        binding.dolbyVisionGroup.setOnCheckedStateChangeListener(null);
-        binding.mpvOutput.mpvGpuNext.setOnClickListener(null);
-        binding.mpvOutput.mpvVulkan.setOnClickListener(null);
         previewOriginal(false);
     }
 
@@ -105,15 +85,7 @@ final class VideoSettingPanel implements Player.Listener {
         if (source != player.getVideoSettingEventSource()) return;
         if (events.containsAny(Player.EVENT_TRACKS_CHANGED, Player.EVENT_RENDERED_FIRST_FRAME, Player.EVENT_PLAYBACK_STATE_CHANGED)) {
             updateControls();
-            updateMpvOutput();
-            motionPanel.updateMotion();
         }
-    }
-
-    private void bindAdvanced() {
-        bindTunneling();
-        bindDolbyVision();
-        bindMpvOutput();
     }
 
     private void bindTunneling() {
@@ -123,130 +95,8 @@ final class VideoSettingPanel implements Player.Listener {
         if (tunnelingAvailable) binding.tunnel.setOnCheckedChangeListener(this::onTunnelChanged);
     }
 
-    private void bindDolbyVision() {
-        String[] modes = ResUtil.getStringArray(R.array.select_dolby_vision_output);
-        binding.dolbyVisionAuto.setText(modes[DolbyVisionOutputPolicy.AUTO]);
-        binding.dolbyVisionOn.setText(modes[DolbyVisionOutputPolicy.ASSUME_SUPPORTED]);
-        binding.dolbyVisionOff.setText(modes[DolbyVisionOutputPolicy.ASSUME_UNSUPPORTED]);
-        updateDolbyVision();
-        binding.dolbyVisionGroup.setOnCheckedStateChangeListener(this::onDolbyVisionChecked);
-    }
-
-    private void updateDolbyVision() {
-        Chip chip = switch (getDisplayedDolbyVisionPolicy()) {
-            case DolbyVisionOutputPolicy.ASSUME_SUPPORTED -> binding.dolbyVisionOn;
-            case DolbyVisionOutputPolicy.ASSUME_UNSUPPORTED -> binding.dolbyVisionOff;
-            default -> binding.dolbyVisionAuto;
-        };
-        binding.dolbyVisionGroup.check(chip.getId());
-    }
-
-    @DolbyVisionOutputPolicy.Mode
-    private int getDisplayedDolbyVisionPolicy() {
-        Integer pending = eventSource instanceof MpvPlayer mpv ? mpv.getPendingDolbyVisionOutputPolicy() : null;
-        return pending == null ? OutputSetting.getDolbyVisionOutputPolicy() : pending;
-    }
-
     private void onTunnelChanged(CompoundButton button, boolean enabled) {
         player.setTunnelingEnabled(enabled);
-    }
-
-    private void onDolbyVisionChecked(ChipGroup group, List<Integer> checkedIds) {
-        if (checkedIds.isEmpty()) return;
-        int chipId = checkedIds.get(0);
-        int mode = DolbyVisionOutputPolicy.AUTO;
-        if (chipId == R.id.dolbyVisionOn) mode = DolbyVisionOutputPolicy.ASSUME_SUPPORTED;
-        else if (chipId == R.id.dolbyVisionOff) mode = DolbyVisionOutputPolicy.ASSUME_UNSUPPORTED;
-        if (mode == getDisplayedDolbyVisionPolicy()) return;
-        Futures.addCallback(player.setDolbyVisionOutputPolicy(eventSource, mode), Task.callback(
-                result -> onDolbyVisionFinished(null), this::onDolbyVisionFinished), MoreExecutors.directExecutor());
-    }
-
-    private void onDolbyVisionFinished(@Nullable Throwable error) {
-        if (released) return;
-        updateMpvControls();
-        if (error != null && !(error instanceof CancellationException)) Notify.show(Notify.getError(R.string.player_dolby_vision_output, error));
-    }
-
-    private void bindMpvOutput() {
-        updateMpvOutput();
-        if (!(eventSource instanceof MpvPlayer mpv)) return;
-        binding.mpvOutput.mpvGpuNext.setOnClickListener(this::onMpvGpuNextClicked);
-        binding.mpvOutput.mpvVulkan.setOnClickListener(this::onMpvVulkanClicked);
-        mpv.addMotionInterpolationListener(mpvMotionListener);
-    }
-
-    private void updateMpvControls() {
-        updateDolbyVision();
-        updateMpvOutput();
-        updateControls();
-    }
-
-    private void updateMpvOutput() {
-        Boolean gpuNext = player.getPendingMpvVideoOutput(eventSource, VideoOutputOption.GPU_NEXT);
-        Boolean vulkan = player.getPendingMpvVideoOutput(eventSource, VideoOutputOption.VULKAN);
-        boolean switchingOutput = gpuNext != null || vulkan != null;
-        boolean motionPending = !switchingOutput && isMpvMotionPending();
-        boolean pending = switchingOutput || motionPending;
-        if (!pending && isMpvOutputPreparing()) return;
-        boolean available = switchingOutput || isMpvOutputAvailable();
-        boolean visible = available || (pending && binding.mpvOutput.getRoot().getVisibility() == View.VISIBLE);
-        binding.mpvOutput.getRoot().setVisibility(visible ? View.VISIBLE : View.GONE);
-        if (!visible) return;
-        boolean canChange = canChangeMpvOutput();
-        updateMpvOutputSwitch(binding.mpvOutput.mpvGpuNext, gpuNext, OutputSetting.isMpvGpuNext(), canChange);
-        updateMpvOutputSwitch(binding.mpvOutput.mpvVulkan, vulkan, OutputSetting.isMpvVulkan(), canChange);
-        binding.mpvOutput.mpvVulkanRow.setVisibility(MpvUtil.isVulkanSupported() ? View.VISIBLE : View.GONE);
-    }
-
-    private void updateMpvOutputSwitch(CompoundButton button, @Nullable Boolean pending, boolean enabled, boolean canChange) {
-        button.setChecked(pending != null ? pending : enabled);
-        if (canChange || pending != null) button.setEnabled(pending == null);
-        button.setClickable(canChange && pending == null);
-    }
-
-    private boolean isMpvOutputAvailable() {
-        return !player.isReleased() && eventSource instanceof MpvPlayer mpv && mpv.canSetVideoOutput() && !MpvUtil.isMotionEnabled();
-    }
-
-    private boolean canChangeMpvOutput() {
-        return !player.isReleased() && eventSource instanceof MpvPlayer mpv && mpv.canSetVideoOutputOption() && !MpvUtil.isMotionEnabled();
-    }
-
-    private boolean isMpvGpuOutputPending() {
-        return player.getPendingMpvVideoOutput(eventSource, VideoOutputOption.GPU_NEXT) != null || player.getPendingMpvVideoOutput(eventSource, VideoOutputOption.VULKAN) != null;
-    }
-
-    private boolean isMpvMotionPending() {
-        return eventSource instanceof MpvPlayer mpv && mpv.isMotionInterpolationUpdatePending();
-    }
-
-    private boolean isMpvOutputPreparing() {
-        return eventSource instanceof MpvPlayer mpv && mpv.getPlaybackState() == Player.STATE_BUFFERING && mpv.getVideoEffectsSupport() == MpvPlayer.VIDEO_EFFECTS_UNAVAILABLE;
-    }
-
-    private void onMpvGpuNextClicked(View view) {
-        setMpvVideoOutput(VideoOutputOption.GPU_NEXT, binding.mpvOutput.mpvGpuNext.isChecked());
-    }
-
-    private void onMpvVulkanClicked(View view) {
-        setMpvVideoOutput(VideoOutputOption.VULKAN, binding.mpvOutput.mpvVulkan.isChecked());
-    }
-
-    private void setMpvVideoOutput(VideoOutputOption option, boolean enabled) {
-        if (!canChangeMpvOutput() || player.getPendingMpvVideoOutput(eventSource, option) != null) {
-            updateMpvOutput();
-            return;
-        }
-        Futures.addCallback(player.setMpvVideoOutput(eventSource, option, enabled), Task.callback(
-                result -> onMpvOutputFinished(null), this::onMpvOutputFinished), MoreExecutors.directExecutor());
-        updateMpvOutput();
-    }
-
-    private void onMpvOutputFinished(@Nullable Throwable error) {
-        if (released) return;
-        updateMpvControls();
-        if (error != null && !(error instanceof CancellationException)) Notify.show(Notify.getError(R.string.mpv_script_error, error));
     }
 
     private void onPresetChecked(ChipGroup group, List<Integer> checkedIds) {
@@ -367,34 +217,24 @@ final class VideoSettingPanel implements Player.Listener {
     }
 
     private VideoEffectProfile getCurrentProfile() {
-        VideoEffectProfile profile = VideoSetting.getProfile();
-        float shadow = isMpv() ? profile.getShadowLift() : binding.shadow.slider.getValue();
-        float temperature = isMpv() ? profile.getTemperature() : binding.temperature.slider.getValue();
-        float sharpness = supportsSharpness() ? binding.sharpness.slider.getValue() : profile.getSharpness();
-        return VideoEffectProfile.custom(binding.saturation.slider.getValue(), binding.contrast.slider.getValue(), binding.brightness.slider.getValue(), sharpness, shadow, binding.gamma.slider.getValue(), binding.hue.slider.getValue(), temperature);
+        return VideoEffectProfile.custom(binding.saturation.slider.getValue(), binding.contrast.slider.getValue(), binding.brightness.slider.getValue(), binding.sharpness.slider.getValue(), binding.shadow.slider.getValue(), binding.gamma.slider.getValue(), binding.hue.slider.getValue(), binding.temperature.slider.getValue());
     }
 
     private void updateControls() {
-        if (isMpvGpuOutputPending() || isMpvMotionPending() || isMpvOutputPreparing()) return;
-        boolean mpv = isMpv();
-        boolean sharpnessSupported = supportsSharpness();
         effectsSupported = canSetVideoSetting();
         if (!effectsSupported) previewOriginal(false);
         effectsError = effectsSupported ? 0 : getUnsupportedText();
         boolean enabled = effectsSupported && VideoSetting.isEnabled();
         updateEffectActions();
-        binding.temperature.getRoot().setVisibility(mpv ? View.GONE : View.VISIBLE);
-        binding.sharpness.getRoot().setVisibility(sharpnessSupported ? View.VISIBLE : View.GONE);
-        binding.shadow.getRoot().setVisibility(mpv ? View.GONE : View.VISIBLE);
         applyEnabled(binding.presetSection, effectsSupported);
         applyEnabled(binding.saturation.getRoot(), enabled);
         applyEnabled(binding.contrast.getRoot(), enabled);
         applyEnabled(binding.brightness.getRoot(), enabled);
         applyEnabled(binding.gamma.getRoot(), enabled);
         applyEnabled(binding.hue.getRoot(), enabled);
-        applyEnabled(binding.temperature.getRoot(), enabled && !mpv);
-        applyEnabled(binding.sharpness.getRoot(), enabled && sharpnessSupported);
-        applyEnabled(binding.shadow.getRoot(), enabled && !mpv);
+        applyEnabled(binding.temperature.getRoot(), enabled);
+        applyEnabled(binding.sharpness.getRoot(), enabled);
+        applyEnabled(binding.shadow.getRoot(), enabled);
     }
 
     private void updateEffectActions() {
@@ -423,14 +263,6 @@ final class VideoSettingPanel implements Player.Listener {
 
     private boolean canSetVideoSetting() {
         return isPlayerAvailable() && player.canSetVideoSetting();
-    }
-
-    private boolean isMpv() {
-        return isPlayerAvailable() && player.getEngine() == PlayerSetting.ENGINE_MPV;
-    }
-
-    private boolean supportsSharpness() {
-        return !isMpv() || player.supportsVideoSharpness();
     }
 
     private int getUnsupportedText() {

@@ -16,6 +16,8 @@ lib-*.aar
 /docs/*
 !/docs/PERMISSION_CHANGES.md
 !/docs/V4_MIGRATION.md
+!/docs/V4_RUNTIME_MODULES.md
+!/docs/V4_PLAYBACK_BUILD.md
 
 AGENTS.md
 AGENTS.*.md

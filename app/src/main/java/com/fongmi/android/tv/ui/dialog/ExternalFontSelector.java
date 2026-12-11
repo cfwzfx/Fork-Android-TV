@@ -13,7 +13,6 @@ import androidx.fragment.app.Fragment;
 
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.R;
-import com.fongmi.android.tv.player.mpv.MpvConfigFile;
 import com.fongmi.android.tv.player.subtitle.ExternalFont;
 import com.fongmi.android.tv.utils.FileChooser;
 import com.fongmi.android.tv.utils.Notify;
@@ -87,8 +86,7 @@ final class ExternalFontSelector {
 
     private void readFonts(@Nullable ExternalFont.Item selected, int generation) {
         try {
-            File directory = MpvConfigFile.getSubtitleFontsDirectory();
-            List<ExternalFont.Entry> loaded = subtitles ? ExternalFont.getSubtitleEntries(directory, selected) : ExternalFont.getAll(directory);
+            List<ExternalFont.Entry> loaded = subtitles ? ExternalFont.getSubtitleEntries(null, selected) : ExternalFont.getAll();
             postResult(generation, () -> onLoaded(loaded));
         } catch (RuntimeException e) {
             postResult(generation, () -> onLoadFailed(e));
@@ -138,8 +136,7 @@ final class ExternalFontSelector {
     private String getFontLabel(@Nullable ExternalFont.Item font) {
         if (font == null) return ResUtil.getString(R.string.playback_font_default);
         if (subtitles) return hasDuplicateLabel(font) ? font.displayName() + " · " + font.directory().getAbsolutePath() : font.displayName();
-        if (font.source() == null) return font.fileName();
-        return font.fileName() + (isConfiguredFont(font) ? " (mpv.conf)" : " (mpv/fonts)");
+        return font.fileName();
     }
 
     private boolean hasDuplicateLabel(ExternalFont.Item font) {
@@ -165,10 +162,6 @@ final class ExternalFontSelector {
         PermissionUtil.requestFile(fragment, granted -> {
             if (granted) FileChooser.from(launcher).show(MIME_TYPES);
         });
-    }
-
-    private static boolean isConfiguredFont(ExternalFont.Item font) {
-        return font.source() != null && !font.directory().equals(ExternalFont.getMpvDirectory());
     }
 
     private void select(@Nullable ExternalFont.Item font) {

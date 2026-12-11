@@ -30,7 +30,6 @@
     <string name="play_op">片头</string>
     <string name="play_ed">片尾</string>
     <string name="play_exo">EXO</string>
-    <string name="play_mpv">MPV</string>
     <string name="play_other">其它</string>
     <string name="play_next">下集</string>
     <string name="play_prev">上集</string>
@@ -284,7 +283,6 @@
     <string name="setting_on">开</string>
 
     <string name="module_bdj">BD-J</string>
-    <string name="module_description_mpv">可选为播放内核，支持 mpv.conf 自定义设置与 Lua 脚本。</string>
     <string name="module_description_ocr">识别图片中的文字，适用于图形字幕翻译与文字验证码。</string>
     <string name="module_description_bdj">开启蓝光 ISO 的 BD-J 互动菜单。</string>
     <string name="module_description_python">运行 Python 片源。</string>
@@ -356,18 +354,12 @@
     <string name="player_preload_size">预载容量</string>
     <string name="player_preload_time">预载时间</string>
     <string name="player_preload_time_value">%1$d 秒</string>
-    <string name="player_mpv_conf">mpv.conf</string>
-    <string name="player_mpv_gpu_next">gpu-next</string>
-    <string name="player_mpv_vulkan">Vulkan</string>
     <string name="player_motion_restart">下次打开视频时应用</string>
     <string name="player_motion">画面补帧</string>
     <string name="player_motion_unavailable">不支持</string>
     <string name="player_motion_fps">%1$d fps</string>
     <string name="player_motion_capped">目标：%1$.2f fps（屏幕上限）</string>
     <string name="player_motion_failed">无法切换画面补帧</string>
-    <string name="player_mpv_conf_import_success">已载入 mpv.conf，按确定后保存</string>
-    <string name="player_mpv_conf_import_failed">无法导入 mpv.conf</string>
-    <string name="player_mpv_conf_save_failed">无法保存 mpv.conf</string>
     <string name="player_ua">User-Agent</string>
 
     <!-- Danmaku -->
@@ -531,48 +523,26 @@
     <string name="dialog_action_load_danmaku">加载弹幕</string>
     <string name="dialog_action_search_settings">搜索设置</string>
 
-    <string name="mpv_script_buttons">脚本</string>
     <string name="exo_command_buttons">指令</string>
     <string name="exo_command">播放指令（例如 seek +90）</string>
     <string name="exo_command_error">指令操作失败</string>
     <string name="exo_command_unavailable">当前播放无法执行此指令。</string>
     <string name="exo_command_unsupported">Exo 不支持此指令。可用 seek、pause、speed、volume、sub-delay、audio-delay、loop-file、chapter、video-scale-x、video-scale-y、video-aspect-override。</string>
-    <string name="mpv_script_tab_buttons">按钮</string>
-    <string name="mpv_script_tab_automatic">自动加载</string>
-    <string name="mpv_script_add">新增</string>
-    <string name="mpv_script_add_button">新增按钮</string>
-    <string name="mpv_script_empty">尚未创建按钮。</string>
-    <string name="mpv_script_auto_empty">尚未导入启动 Lua。</string>
-    <string name="mpv_script_import">导入 Lua</string>
-    <string name="mpv_script_delete">删除</string>
-    <string name="mpv_script_rename">重命名</string>
-    <string name="mpv_script_replace">替换 Lua</string>
-    <string name="mpv_script_title">名称</string>
-    <string name="mpv_script_enable">启用</string>
-    <string name="mpv_script_disable">停用</string>
-    <string name="mpv_script_enabled">已启用</string>
-    <string name="mpv_script_disabled">已停用</string>
-    <string name="mpv_script_error">MPV 操作失败</string>
-    <string name="mpv_script_timeout">脚本未响应，已取消排队操作。</string>
-    <string name="mpv_script_unavailable">请先开始 MPV 播放。</string>
-    <string name="mpv_script_add_command">新增指令按钮</string>
-    <string name="mpv_script_edit_command">编辑指令</string>
-    <string name="mpv_script_command">MPV 指令</string>
-    <string name="mpv_script_command_detail">输入名称与指令。</string>
-    <string name="mpv_script_import_detail">将 Lua 建立为播放按钮。</string>
-    <string name="mpv_script_action">脚本动作</string>
-    <string name="mpv_script_status">运行状态</string>
-    <string name="mpv_script_no_status">暂无运行状态。</string>
-    <string name="mpv_script_running">执行中</string>
-    <string name="mpv_script_done">执行完成</string>
-    <string name="mpv_script_failed">执行失败</string>
-    <string name="mpv_script_hide">隐藏按钮</string>
-    <string name="mpv_script_show">显示按钮</string>
-    <string name="mpv_script_hidden">已隐藏</string>
-    <string name="mpv_script_move_earlier">往前移</string>
-    <string name="mpv_script_move_later">往后移</string>
-    <string name="mpv_script_loading">载入中</string>
-    <string name="mpv_script_loaded">已载入</string>
+    <string name="playback_command_add">新增</string>
+    <string name="playback_command_empty">尚未创建按钮。</string>
+    <string name="playback_command_delete">删除</string>
+    <string name="playback_command_title">名称</string>
+    <string name="playback_command_enable">启用</string>
+    <string name="playback_command_disable">停用</string>
+    <string name="playback_command_enabled">已启用</string>
+    <string name="playback_command_disabled">已停用</string>
+    <string name="playback_command_add_command">新增指令按钮</string>
+    <string name="playback_command_edit_command">编辑指令</string>
+    <string name="playback_command_hide">隐藏按钮</string>
+    <string name="playback_command_show">显示按钮</string>
+    <string name="playback_command_hidden">已隐藏</string>
+    <string name="playback_command_move_earlier">往前移</string>
+    <string name="playback_command_move_later">往后移</string>
 
     <string name="phone_input">远程输入</string>
     <string name="log_action">日志</string>
@@ -593,7 +563,6 @@
     <string name="device_cast_title">投屏到设备</string>
     <string name="device_sync_history_title">同步历史</string>
     <string name="device_sync_keep_title">同步收藏</string>
-    <string name="error_mpv_runtime">MPV 无法使用，改用 ExoPlayer：%1$s</string>
     <string name="transfer_paused">已暂停</string>
     <string name="transfer_resume">继续</string>
 

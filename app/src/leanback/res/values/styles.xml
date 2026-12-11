@@ -13,7 +13,7 @@
     <dimen name="playback_dialog_tab_content_spacing">16dp</dimen>
 
     <integer name="playback_action_spacing">16</integer>
-    <integer name="mpv_script_item_spacing">16</integer>
+    <integer name="playback_command_item_spacing">16</integer>
 
     <style name="TranslationServiceToolbar">
         <item name="android:layout_height">wrap_content</item>
@@ -193,7 +193,7 @@
         <item name="android:textColor">@color/text</item>
     </style>
 
-    <style name="MpvScriptItem">
+    <style name="PlaybackCommandItem">
         <item name="android:background">@drawable/selector_chip</item>
         <item name="android:focusableInTouchMode">true</item>
     </style>

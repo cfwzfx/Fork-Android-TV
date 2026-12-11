@@ -13,7 +13,6 @@ import com.fongmi.android.tv.bean.Drm;
 import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.bean.Sub;
 import com.fongmi.android.tv.bean.Timeshift;
-import com.fongmi.android.tv.player.subtitle.SubtitleTranslation;
 import com.fongmi.android.tv.setting.Setting;
 import com.github.catvod.utils.Auth;
 import com.github.catvod.utils.UriUtil;
@@ -31,8 +30,6 @@ public class PlaySpec {
     private final List<Danmaku> danmakus;
     private MediaMetadata metadata;
     private List<Sub> subs;
-    private final List<MediaItem.SubtitleConfiguration> translatedSubtitles = new ArrayList<>();
-    private final Map<TranslationKey, MediaItem.SubtitleConfiguration> subtitleTranslations = new HashMap<>();
     private String format;
     private String key;
     private String url;
@@ -174,33 +171,6 @@ public class PlaySpec {
 
     public List<Sub> getSubs() {
         return subs;
-    }
-
-    public void keepSubtitleSource(MediaItem.SubtitleConfiguration source) {
-        if (subs != null && subs.stream().anyMatch(sub -> sub != null && source.uri.equals(sub.getUri()))) return;
-        Sub subtitle = Sub.from(source.label, source.uri.toString(), source.language, source.mimeType);
-        subs = subs == null ? new ArrayList<>() : new ArrayList<>(subs);
-        subs.add(subtitle);
-    }
-
-    public List<MediaItem.SubtitleConfiguration> getTranslatedSubtitles() {
-        return Collections.unmodifiableList(translatedSubtitles);
-    }
-
-    public void addTranslatedSubtitle(MediaItem.SubtitleConfiguration subtitle) {
-        translatedSubtitles.add(subtitle);
-    }
-
-    public void rememberSubtitleTranslation(SubtitleTranslation.Source source, String language, MediaItem.SubtitleConfiguration subtitle) {
-        subtitleTranslations.put(new TranslationKey(source, language), subtitle);
-    }
-
-    @Nullable
-    public MediaItem.SubtitleConfiguration getSubtitleTranslation(SubtitleTranslation.Source source, String language) {
-        return subtitleTranslations.get(new TranslationKey(source, language));
-    }
-
-    private record TranslationKey(SubtitleTranslation.Source source, String language) {
     }
 
     public List<Danmaku> getDanmakus() {

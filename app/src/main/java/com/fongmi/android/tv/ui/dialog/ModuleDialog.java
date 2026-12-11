@@ -31,7 +31,7 @@ import java.util.List;
 
 public class ModuleDialog extends BaseAlertDialog {
 
-    private static final List<RuntimeModule> LEGACY_MODULES = List.of(RuntimeModule.BDJ, RuntimeModule.PYTHON, RuntimeModule.NODEJS, RuntimeModule.QUICKJS, RuntimeModule.THUNDER, RuntimeModule.MPV);
+    private static final List<RuntimeModule> LEGACY_MODULES = List.of(RuntimeModule.BDJ, RuntimeModule.PYTHON, RuntimeModule.NODEJS, RuntimeModule.QUICKJS, RuntimeModule.THUNDER);
 
     private DialogModuleBinding binding;
     private ModuleViewModel model;
@@ -101,7 +101,6 @@ public class ModuleDialog extends BaseAlertDialog {
 
     private int getDescription(RuntimeModule module) {
         return switch (module) {
-            case MPV -> R.string.module_description_mpv;
             case OCR -> R.string.module_description_ocr;
             case BDJ -> R.string.module_description_bdj;
             case PYTHON -> R.string.module_description_python;

@@ -7,11 +7,8 @@ import android.text.TextUtils;
 import android.util.LruCache;
 
 import androidx.annotation.Nullable;
-import androidx.media3.common.text.SubtitleFontFile;
-import androidx.media3.common.util.AndroidFontConfig;
 import androidx.media3.exoplayer.libass.LibassFontFile;
 
-import com.fongmi.android.tv.player.mpv.MpvConfigFile;
 import com.fongmi.android.tv.utils.FileUtil;
 import com.github.catvod.utils.Crypto;
 import com.github.catvod.utils.Path;
@@ -47,22 +44,6 @@ public final class ExternalFont {
     private static final Object IMPORT_LOCK = new Object();
     private static final Map<String, CachedItem> ITEM_CACHE = new HashMap<>();
     private static final LruCache<String, Typeface> TYPEFACE_CACHE = new LruCache<>(TYPEFACE_CACHE_SIZE);
-
-    @Nullable
-    public static synchronized File prepareAndroidFontConfig() {
-        List<File> directories = getDirectories(MpvConfigFile.getSubtitleFontsDirectory());
-        File shared = writeAndroidFontConfig(Path.mpv("fonts.conf"), directories);
-        return shared != null ? shared : writeAndroidFontConfig(Path.files("player-fonts.conf"), directories);
-    }
-
-    @Nullable
-    private static File writeAndroidFontConfig(File config, List<File> directories) {
-        try {
-            return AndroidFontConfig.writeForNative(config, Path.mpvCache(), directories);
-        } catch (IOException | SecurityException e) {
-            return null;
-        }
-    }
 
     public static File getDirectory() {
         return Path.font();
@@ -300,22 +281,12 @@ public final class ExternalFont {
 
     private static List<Item> readItems(File file, boolean additional) {
         try {
-            List<Item> items = new ArrayList<>();
-            long revision = getRevision(file);
+            String family = LibassFontFile.getFamilyName(file);
             File source = additional ? file.getAbsoluteFile() : null;
-            for (LibassFontFile.Face face : LibassFontFile.listFaces(file)) {
-                if (face.index != 0 && Build.VERSION.SDK_INT < Build.VERSION_CODES.O) continue;
-                String label = face.inCollection ? getFaceLabel(face) : file.getName();
-                items.add(new Item(file.getName(), face.familyName, revision, source, face.index, label));
-            }
-            return List.copyOf(items);
+            return List.of(new Item(file.getName(), family, getRevision(file), source, 0, file.getName()));
         } catch (IOException | RuntimeException e) {
             return List.of();
         }
-    }
-
-    private static String getFaceLabel(LibassFontFile.Face face) {
-        return face.styleName == null ? face.familyName + " " + (face.index + 1) : face.familyName + " " + face.styleName;
     }
 
     private static void removeTypeface(@Nullable CachedItem cached) {
@@ -472,10 +443,6 @@ public final class ExternalFont {
 
         public boolean sameFace(Item other) {
             return faceIndex == other.faceIndex && file().equals(other.file());
-        }
-
-        public SubtitleFontFile subtitleFontFile() {
-            return new SubtitleFontFile(file(), faceIndex);
         }
 
         private String cacheKey() {

@@ -73,7 +73,7 @@ export const features = [
   ],
   [
     "擴充模組",
-    "Python · QuickJS · Node.js · mpv",
+    "Python · QuickJS · Node.js",
     "在 App 安裝、更新或移除所需模組，另支援 Thunder 與 BD-J。",
     "modules",
   ],

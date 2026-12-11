@@ -23,6 +23,11 @@ class MpvNativeLibraries {
             needed(cxx, abi)
             hashes['libc++_shared.so'] = sha256(cxx)
         }
+        verifyFfmpeg(ffmpegArchive, abi)
+        return hashes
+    }
+
+    static void verifyFfmpeg(File ffmpegArchive, String abi) {
         new ZipFile(ffmpegArchive).withCloseable { archive ->
             if (SPLIT_FFMPEG.any { archive.getEntry("jni/${abi}/${it}") != null }) throw new GradleException("Split FFmpeg libraries remain for ${abi}; rebuild native artifacts")
             requireUnifiedFfmpeg(archive, 'libffmpegJNI.so', abi)
@@ -30,7 +35,6 @@ class MpvNativeLibraries {
             def ffmpeg = readLibrary(archive, 'libffmpeg.so', abi)
             if (!Collections.disjoint(needed(ffmpeg, abi), SPLIT_FFMPEG)) throw new GradleException("libffmpeg.so depends on split FFmpeg libraries for ${abi}")
         }
-        return hashes
     }
 
     private static Set<String> requireUnifiedFfmpeg(ZipFile archive, String name, String abi) {

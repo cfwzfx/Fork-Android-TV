@@ -4,56 +4,33 @@ import static com.fongmi.android.tv.ui.dialog.SettingPanelViews.applyEnabled;
 
 import android.view.LayoutInflater;
 import android.view.View;
-import android.widget.CompoundButton;
 
 import androidx.annotation.Nullable;
 import androidx.media3.common.C;
-import androidx.media3.common.Format;
 import androidx.media3.common.Player;
 import androidx.media3.common.Tracks;
-import androidx.media3.common.audio.AudioChannelMode;
 import androidx.media3.exoplayer.ExoPlayer;
-import androidx.media3.mpvplayer.MpvPlayer.AudioPassthroughChange;
 
-import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.databinding.DialogAudioSettingBinding;
 import com.fongmi.android.tv.databinding.ViewSettingSliderBinding;
 import com.fongmi.android.tv.player.PlayerManager;
 import com.fongmi.android.tv.player.effect.audio.AudioEffectBands;
-import com.fongmi.android.tv.player.effect.audio.AudioEffectConfig;
 import com.fongmi.android.tv.player.effect.audio.AudioEffectPreset;
 import com.fongmi.android.tv.player.effect.audio.AudioPresetLevels;
 import com.fongmi.android.tv.setting.AudioSetting;
-import com.fongmi.android.tv.setting.OutputSetting;
-import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.SliderUtil;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.chip.ChipGroup;
-import com.google.android.material.slider.LabelFormatter;
 import com.google.android.material.slider.Slider;
-import com.github.catvod.utils.Task;
-import com.google.common.util.concurrent.Futures;
-import com.google.common.util.concurrent.ListenableFuture;
-import com.google.common.util.concurrent.MoreExecutors;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.concurrent.CancellationException;
-import java.util.concurrent.Executor;
-import java.util.function.IntConsumer;
 
 final class AudioSettingPanel implements Player.Listener {
 
-    private static final int TAB_ADVANCED = 3;
     private static final int LEVEL_STEP = 20;
-    private static final int STABILITY_STEP = 20;
-    private static final int DIALOGUE_STEP = 5;
-    private static final int BOOST_STEP = 100;
-    private static final int PREAMP_STEP = 100;
-    private static final int CENTER_GAIN_STEP = 100;
-    private static final int BALANCE_STEP = 5;
     private static final int MIN_AUDIO_OFFSET_MS = -10000;
     private static final int MAX_AUDIO_OFFSET_MS = 10000;
     private static final int AUDIO_OFFSET_STEP_MS = 100;
@@ -80,10 +57,9 @@ final class AudioSettingPanel implements Player.Listener {
     @Nullable private Runnable stopObservingAudioOutput;
     private final List<ViewSettingSliderBinding> bandViews;
     private AudioEffectBands bands;
-    private int currentTab;
     private int unsupportedReason;
     private boolean previewOriginal;
-    private boolean released;
+    private int currentTab;
 
     AudioSettingPanel(DialogAudioSettingBinding binding, PlayerManager player) {
         this.binding = binding;
@@ -97,9 +73,6 @@ final class AudioSettingPanel implements Player.Listener {
         bands = getAudioBands();
         updatePresetCheck();
         bindSliders();
-        bindChannelMode();
-        bindLoudness();
-        bindAudioPassThrough();
         SettingPanelViews.bindCompare(binding.compare, this::previewOriginal);
         bindReset();
         SettingPanelViews.bindPlaybackTabs(binding.tabGroup, getTabs(), this::showTab);
@@ -109,11 +82,9 @@ final class AudioSettingPanel implements Player.Listener {
     }
 
     void release() {
-        released = true;
         if (eventSource != null) eventSource.removeListener(this);
         if (stopObservingAudioOutput != null) stopObservingAudioOutput.run();
         binding.tabGroup.clearOnButtonCheckedListeners();
-        binding.audioPassThrough.setOnCheckedChangeListener(null);
         previewOriginal(false);
     }
 
@@ -125,45 +96,13 @@ final class AudioSettingPanel implements Player.Listener {
 
     private void updateAudioOutput() {
         if (eventSource != player.getPlayer()) return;
-        if (isAudioPassThroughChanging() || (!canSetAudioSetting() && !isAudioOutputReady())) return;
+        if (!canSetAudioSetting() && !isAudioOutputReady()) return;
         AudioEffectBands updatedBands = getAudioBands();
         if (bands != updatedBands) {
             bands = updatedBands;
             bindBands();
         }
-        bindChannelMode();
         updateControls();
-    }
-
-    private void bindAudioPassThrough() {
-        AudioPassthroughChange change = player.getAudioPassThroughChange(eventSource);
-        binding.audioPassThrough.setOnCheckedChangeListener(null);
-        binding.audioPassThrough.setChecked(change == null ? OutputSetting.isAudioPassThrough() : change.enabled);
-        binding.audioPassThrough.setOnCheckedChangeListener(this::onAudioPassThroughChanged);
-        binding.audioPassThrough.setEnabled(change == null);
-        if (change != null) observeAudioPassThrough(change.result, App::post);
-    }
-
-    private boolean isAudioPassThroughChanging() {
-        return player.getAudioPassThroughChange(eventSource) != null;
-    }
-
-    private void onAudioPassThroughChanged(CompoundButton button, boolean enabled) {
-        button.setEnabled(false);
-        ListenableFuture<Void> change = player.setAudioPassThrough(eventSource, enabled);
-        previewOriginal(false);
-        observeAudioPassThrough(change, MoreExecutors.directExecutor());
-    }
-
-    private void observeAudioPassThrough(ListenableFuture<Void> change, Executor executor) {
-        Futures.addCallback(change, Task.callback(result -> onAudioPassThroughFinished(null), this::onAudioPassThroughFinished), executor);
-    }
-
-    private void onAudioPassThroughFinished(@Nullable Throwable error) {
-        if (released || eventSource != player.getPlayer()) return;
-        bindAudioPassThrough();
-        updateAudioOutput();
-        if (error != null && !(error instanceof CancellationException)) Notify.show(Notify.getError(R.string.player_audio_pass_through, error));
     }
 
     private void onPresetChecked(ChipGroup group, List<Integer> checkedIds) {
@@ -188,18 +127,8 @@ final class AudioSettingPanel implements Player.Listener {
     }
 
     private void bindSliders() {
-        bindOptions();
         setupOffsetSlider();
         bindBands();
-    }
-
-    private void bindOptions() {
-        setupOptionSlider(binding.stability, R.string.audio_effect_stability, AudioSetting.MIN_STABILITY, AudioSetting.MAX_STABILITY, STABILITY_STEP, AudioSetting.getStability(), this::formatStability, AudioSetting::putStability);
-        setupOptionSlider(binding.boost, R.string.audio_effect_boost, AudioSetting.MIN_BOOST, AudioSetting.MAX_BOOST, BOOST_STEP, AudioSetting.getBoost(), this::formatLevel, AudioSetting::putBoost);
-        setupOptionSlider(binding.dialogue, R.string.audio_effect_dialogue, AudioSetting.MIN_DIALOGUE, AudioSetting.MAX_DIALOGUE, DIALOGUE_STEP, AudioSetting.getDialogue(), this::formatPercent, AudioSetting::putDialogue);
-        setupOptionSlider(binding.preamp, R.string.audio_effect_headroom, -AudioSetting.MAX_PREAMP, -AudioSetting.MIN_PREAMP, PREAMP_STEP, -AudioSetting.getPreamp(), this::formatPreamp, value -> AudioSetting.putPreamp(-value));
-        setupOptionSlider(binding.centerGain, R.string.audio_effect_center_gain, AudioSetting.MIN_CENTER_GAIN, AudioSetting.MAX_CENTER_GAIN, CENTER_GAIN_STEP, AudioSetting.getCenterGain(), this::formatLevel, AudioSetting::putCenterGain);
-        setupOptionSlider(binding.balance, R.string.audio_effect_balance, AudioSetting.MIN_BALANCE, AudioSetting.MAX_BALANCE, BALANCE_STEP, AudioSetting.getBalance(), this::formatBalance, AudioSetting::putBalance);
     }
 
     private void bindBands() {
@@ -209,39 +138,6 @@ final class AudioSettingPanel implements Player.Listener {
         short[] levels = AudioSetting.isEnabled() ? AudioSetting.getLevels(bands) : AudioPresetLevels.of(AudioEffectPreset.OFF, bands);
         LayoutInflater inflater = LayoutInflater.from(binding.bands.getContext());
         for (int i = 0; i < bands.getCount(); i++) addBandSlider(inflater, i, levels);
-    }
-
-    private void onChannelModeChecked(ChipGroup group, List<Integer> checkedIds) {
-        if (checkedIds.isEmpty()) bindChannelMode();
-        else setChannelMode(channelModeForChip(checkedIds.get(0)));
-    }
-
-    private void setChannelMode(int mode) {
-        if (!AudioChannelMode.isAvailable(mode, getAudioChannelCount())) return;
-        if (AudioSetting.getChannelMode() == mode) return;
-        previewOriginal(false);
-        AudioSetting.putChannelMode(mode);
-        apply();
-    }
-
-    private void bindChannelMode() {
-        int channelCount = getAudioChannelCount();
-        int mode = AudioChannelMode.resolve(AudioSetting.getChannelMode(), channelCount);
-        binding.channelModeGroup.setOnCheckedStateChangeListener(null);
-        binding.channelModeGroup.check(chipForChannelMode(mode));
-        binding.channelModeGroup.setOnCheckedStateChangeListener(this::onChannelModeChecked);
-    }
-
-    private void bindLoudness() {
-        binding.loudness.setOnCheckedChangeListener(null);
-        binding.loudness.setChecked(AudioSetting.isLoudnessEnabled());
-        binding.loudness.setOnCheckedChangeListener(this::onLoudnessChanged);
-    }
-
-    private void onLoudnessChanged(CompoundButton button, boolean enabled) {
-        previewOriginal(false);
-        AudioSetting.putLoudness(enabled);
-        apply();
     }
 
     private void bindReset() {
@@ -260,7 +156,6 @@ final class AudioSettingPanel implements Player.Listener {
             case 0 -> resetPreset();
             case 1 -> resetEqualizer();
             case 2 -> resetOffset();
-            case 3 -> resetAdvanced();
         }
     }
 
@@ -280,14 +175,6 @@ final class AudioSettingPanel implements Player.Listener {
         apply();
     }
 
-    private void resetAdvanced() {
-        AudioSetting.resetAdvanced();
-        bindChannelMode();
-        bindOptions();
-        bindLoudness();
-        apply();
-    }
-
     private void resetOffset() {
         setAudioOffsetMs(0);
         setupOffsetSlider();
@@ -299,27 +186,6 @@ final class AudioSettingPanel implements Player.Listener {
         setAudioOffsetMs(0);
         syncControls();
         apply();
-    }
-
-    private void setupOptionSlider(ViewSettingSliderBinding item, int titleRes, int min, int max, int stepSize, int initial, LabelFormatter formatter, IntConsumer setter) {
-        Slider slider = item.slider;
-        item.title.setText(titleRes);
-        slider.setContentDescription(item.title.getText());
-        slider.clearOnChangeListeners();
-        slider.setValueFrom(min);
-        slider.setValueTo(max);
-        slider.setStepSize(stepSize);
-        slider.setLabelFormatter(formatter);
-        SliderUtil.setValue(slider, initial);
-        item.value.setText(formatter.getFormattedValue(slider.getValue()));
-        slider.addOnChangeListener((source, value, fromUser) -> {
-            if (!fromUser) return;
-            previewOriginal(false);
-            float snapped = SliderUtil.snap(source, value);
-            item.value.setText(formatter.getFormattedValue(snapped));
-            setter.accept(Math.round(snapped));
-            apply();
-        });
     }
 
     private void setupOffsetSlider() {
@@ -388,20 +254,14 @@ final class AudioSettingPanel implements Player.Listener {
     }
 
     private void updateControls() {
-        if (isAudioPassThroughChanging()) return;
         boolean supported = canSetAudioSetting();
         if (!supported && eventSource != null && !isAudioOutputReady()) return;
         supported = cancelUnsupportedPreview(supported);
         boolean hasBands = !bands.isEmpty();
-        int channelCount = getAudioChannelCount();
-        boolean active = AudioSetting.hasEffect(channelCount);
-        boolean channelMix = AudioChannelMode.isAvailable(channelCount);
-        boolean centerGain = AudioEffectConfig.isCenterGainAvailable(channelCount);
-        boolean balance = channelMix && AudioChannelMode.canBalance(AudioSetting.getChannelMode());
+        boolean active = AudioSetting.isEnabled();
         unsupportedReason = !supported && isAudioOutputReady() ? getUnsupportedText() : 0;
         updateUnsupported();
-        updateVisibility(hasBands, channelCount, channelMix, centerGain, balance);
-        updateAvailability(supported, hasBands, active, balance);
+        updateAvailability(supported, hasBands, active);
     }
 
     private boolean cancelUnsupportedPreview(boolean supported) {
@@ -412,26 +272,15 @@ final class AudioSettingPanel implements Player.Listener {
         return canSetAudioSetting();
     }
 
-    private void updateVisibility(boolean hasBands, int channelCount, boolean channelMix, boolean centerGain, boolean balance) {
-        binding.dialogue.getRoot().setVisibility(hasBands ? View.VISIBLE : View.GONE);
-        binding.channelSection.setVisibility(channelMix ? View.VISIBLE : View.GONE);
-        binding.channelStereo.setVisibility(channelCount > 2 ? View.VISIBLE : View.GONE);
-        binding.centerGain.getRoot().setVisibility(centerGain ? View.VISIBLE : View.GONE);
-        binding.balance.getRoot().setVisibility(balance ? View.VISIBLE : View.GONE);
-    }
-
-    private void updateAvailability(boolean supported, boolean hasBands, boolean active, boolean balance) {
+    private void updateAvailability(boolean supported, boolean hasBands, boolean active) {
         boolean enabled = supported && AudioSetting.isEnabled();
         applyEnabled(binding.compare, supported && active);
         applyEnabled(binding.presetSection, supported && hasBands);
-        applyEnabled(binding.audioSettingOptions, supported);
-        applyEnabled(binding.dialogue.getRoot(), supported && hasBands);
-        applyEnabled(binding.balance.getRoot(), supported && balance);
         applyEnabled(binding.bands, enabled && hasBands);
     }
 
     private void updateUnsupported() {
-        boolean visible = unsupportedReason != 0 && currentTab != TAB_ADVANCED;
+        boolean visible = unsupportedReason != 0;
         binding.unsupported.setVisibility(visible ? View.VISIBLE : View.GONE);
         if (visible) binding.unsupported.setText(unsupportedReason);
     }
@@ -444,9 +293,7 @@ final class AudioSettingPanel implements Player.Listener {
     private void syncControls() {
         bands = getAudioBands();
         updatePresetCheck();
-        bindChannelMode();
         bindSliders();
-        bindLoudness();
     }
 
     private void setAudioSetting(int preset) {
@@ -460,10 +307,6 @@ final class AudioSettingPanel implements Player.Listener {
 
     private AudioEffectBands getAudioBands() {
         return isPlayerAvailable() ? player.getAudioSettingBands() : AudioEffectBands.EMPTY;
-    }
-
-    private int getAudioChannelCount() {
-        return isPlayerAvailable() ? player.getAudioChannelCount() : Format.NO_VALUE;
     }
 
     private int getAudioOffsetMs() {
@@ -494,10 +337,10 @@ final class AudioSettingPanel implements Player.Listener {
     }
 
     private void showTab(int index) {
-        View[] roots = {binding.presetSection, binding.equalizerSection, binding.offsetSection, binding.advancedSection};
+        currentTab = index;
+        View[] roots = {binding.presetSection, binding.equalizerSection, binding.offsetSection};
         MaterialButton[] tabs = getTabs();
         for (int i = 0; i < roots.length; i++) roots[i].setVisibility(index == i ? View.VISIBLE : View.GONE);
-        currentTab = index;
         updateUnsupported();
         int focusId = tabs[index].getId();
         binding.reset.setNextFocusDownId(focusId);
@@ -505,7 +348,7 @@ final class AudioSettingPanel implements Player.Listener {
     }
 
     private MaterialButton[] getTabs() {
-        return new MaterialButton[]{binding.tabPreset, binding.tabEqualizer, binding.tabOffset, binding.tabAdvanced};
+        return new MaterialButton[]{binding.tabPreset, binding.tabEqualizer, binding.tabOffset};
     }
 
     private void previewOriginal(boolean original) {
@@ -531,22 +374,6 @@ final class AudioSettingPanel implements Player.Listener {
         return AudioSetting.isEnabled() ? AudioSetting.getPreset() : AudioEffectPreset.OFF;
     }
 
-    private int chipForChannelMode(int mode) {
-        int chip = binding.channelAuto.getId();
-        if (mode == AudioChannelMode.STEREO) chip = binding.channelStereo.getId();
-        else if (mode == AudioChannelMode.MONO) chip = binding.channelMono.getId();
-        else if (mode == AudioChannelMode.REVERSE) chip = binding.channelReverse.getId();
-        return chip;
-    }
-
-    private int channelModeForChip(int chipId) {
-        int mode = AudioChannelMode.AUTO;
-        if (chipId == binding.channelStereo.getId()) mode = AudioChannelMode.STEREO;
-        else if (chipId == binding.channelMono.getId()) mode = AudioChannelMode.MONO;
-        else if (chipId == binding.channelReverse.getId()) mode = AudioChannelMode.REVERSE;
-        return mode;
-    }
-
     private int getStepSize() {
         int range = bands.getMaxLevel() - bands.getMinLevel();
         return range > 0 && range % LEVEL_STEP == 0 ? LEVEL_STEP : 0;
@@ -559,28 +386,6 @@ final class AudioSettingPanel implements Player.Listener {
 
     private String formatLevel(float milliBel) {
         return String.format(Locale.getDefault(), "%+.1f dB", milliBel / 100.0f);
-    }
-
-    private String formatPreamp(float attenuation) {
-        return formatLevel(attenuation == 0.0f ? 0.0f : -attenuation);
-    }
-
-    private String formatPercent(float value) {
-        return String.format(Locale.getDefault(), "%.0f%%", value);
-    }
-
-    private String formatStability(float value) {
-        String[] levels = binding.getRoot().getResources().getStringArray(R.array.audio_effect_stability_levels);
-        int index = Math.round(value / STABILITY_STEP);
-        index = Math.clamp(index, 0, levels.length - 1);
-        return levels[index];
-    }
-
-    private String formatBalance(float value) {
-        int balance = Math.round(value);
-        if (balance == 0) return binding.getRoot().getContext().getString(R.string.audio_effect_balance_center);
-        if (balance < 0) return binding.getRoot().getContext().getString(R.string.audio_effect_balance_left, Math.abs(balance));
-        return binding.getRoot().getContext().getString(R.string.audio_effect_balance_right, balance);
     }
 
     private String formatOffset(float value) {

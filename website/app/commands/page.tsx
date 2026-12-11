@@ -12,7 +12,7 @@ import {
 export const metadata: Metadata = {
   title: "播放指令",
   description:
-    "依功能查找 Exo 與 mpv 支援的播放指令：播放、音量、音軌、字幕、跳轉、章節與畫面調整。",
+    "依功能查找 ExoPlayer 支援的播放指令，包括播放、音量、音軌、字幕、跳轉、章節與畫面調整。",
 };
 
 function CommandTable({ title, commands }: { title: string; commands: readonly PlaybackCommand[] }) {
@@ -49,17 +49,11 @@ export default function CommandsPage() {
         <div className="docs-content">
           <section id="start">
             <h2>新增指令按鈕</h2>
-            <p><b>Exo</b></p>
             <ol>
               <li>播放時，開啟控制列的「指令」。</li>
               <li>按「新增」，填入名稱、貼上指令。</li>
               <li>儲存後，按一下即可執行。</li>
             </ol>
-            <p>
-              <b>mpv</b> 進入「腳本」→「按鈕」→「新增」→「新增指令按鈕」。
-              每個按鈕填一條指令，不需加上 <code>mp.commandv(...)</code>。
-            </p>
-            <p>各區塊會標示支援的播放器；表內指令可直接複製。</p>
           </section>
 
           {playbackCommandGroups.map((group) => (
@@ -104,8 +98,6 @@ export default function CommandsPage() {
               <span>未播放或影片不支援該操作時，會提示「目前播放無法執行此指令」。</span>
             </div>
             <p>Exo 不支援分號串接、額外前綴或 seek 旗標。</p>
-            <p>Lua 外掛與 <code>mpv.conf</code> 僅限 mpv，可自行匯入外掛。</p>
-            <p>共用屬性的數值範圍以 Exo 為準。mpv 依原生規則，音量與循環播放行為可能不同。</p>
           </section>
         </div>
       </div>

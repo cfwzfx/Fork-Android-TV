@@ -15,7 +15,7 @@ public class OutputSetting {
 
     public static void putRender(int render) {
         Prefers.put("output_render", Math.clamp(render, RENDER_SURFACE, RENDER_TEXTURE));
-        if (PlayerSetting.isExo() && isTunnel() && getRender() == RENDER_TEXTURE) putTunnel(false);
+        if (isTunnel() && getRender() == RENDER_TEXTURE) putTunnel(false);
     }
 
     public static @DolbyVisionOutputPolicy.Mode int getDolbyVisionOutputPolicy() {
@@ -66,22 +66,6 @@ public class OutputSetting {
             case 2 -> 120;
             default -> 0;
         };
-    }
-
-    public static boolean isMpvGpuNext() {
-        return Prefers.getBoolean("output_mpv_gpu_next");
-    }
-
-    public static void putMpvGpuNext(boolean gpuNext) {
-        Prefers.put("output_mpv_gpu_next", gpuNext);
-    }
-
-    public static boolean isMpvVulkan() {
-        return Prefers.getBoolean("output_mpv_vulkan");
-    }
-
-    public static void putMpvVulkan(boolean vulkan) {
-        Prefers.put("output_mpv_vulkan", vulkan);
     }
 
     public static boolean isPreferAAC() {
